@@ -16,3 +16,5 @@ export function redisConnection(redisUrl: string) {
     tls: url.protocol === 'rediss:' ? { servername: url.hostname } : undefined,
   }
 }
+
+export * from './release-schedule'

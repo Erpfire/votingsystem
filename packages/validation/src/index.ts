@@ -53,3 +53,5 @@ export * from './content'
 export * from './localization'
 
 export * from './voting'
+
+export * from './batches'

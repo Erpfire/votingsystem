@@ -121,3 +121,14 @@ generator and saved in `apps/web/public/editorial/`.
   Compose as a calm mid-distance editorial photo with enough definition at
   thumbnail size. No political politicians, party branding, text, signage,
   logos, or watermarks.
+
+## Release collected offline votes
+
+Open **Admin → Offline vote batches** to enter a collected total and choose a
+release window and optional state. Uniform and randomized schedules divide the
+total into release steps. A custom schedule takes one UTC timestamp and vote
+count per line. The counts must add up to the collected total.
+
+The schedule is saved in PostgreSQL before the worker receives jobs. The public
+results count only releases that have been published. Each release also updates
+the state totals and sends a committed outbox event.

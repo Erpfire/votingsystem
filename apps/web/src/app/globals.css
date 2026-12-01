@@ -174,3 +174,7 @@ input:not([type="checkbox"], [type="radio"]), textarea, select { max-inline-size
 .state-chart { min-inline-size: 0; margin-block: .6rem .85rem; font-size: .8rem; }
 
 .live-indicator { font-size: .82rem; font-weight: 700; color: var(--green); }
+
+.admin-editor progress { inline-size: min(100%, 28rem); }
+.batch-release-list { display: grid; gap: .4rem; margin-block-start: .7rem; }
+.batch-release-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; border-block-start: 1px solid var(--line); padding-block-start: .45rem; }

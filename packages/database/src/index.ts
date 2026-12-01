@@ -22,3 +22,5 @@ export * from './content'
 export * from './localization'
 
 export * from './online-voting'
+
+export * from './offline-voting'

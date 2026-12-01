@@ -1,4 +1,5 @@
 import { Worker } from 'bullmq'
+import { startReleaseWorker } from './release-worker'
 import nodemailer from 'nodemailer'
 import { createDatabase, findAccountByEmail, issueVerificationToken } from '@voting/database'
 import { redisConnection, verificationJob, verificationQueue, type VerificationJob } from '@voting/shared'
@@ -41,11 +42,12 @@ const worker = new Worker<VerificationJob>(verificationQueue, async (job) => {
 
 worker.on('error', () => console.error('Account verification worker connection error'))
 worker.on('failed', (job) => console.error('Account verification job failed', job?.id))
-await worker.waitUntilReady()
+const releaseWorker = startReleaseWorker(db, env.REDIS_URL)
+await Promise.all([worker.waitUntilReady(), releaseWorker.waitUntilReady()])
 console.log('Account verification worker ready')
 
 async function stop() {
-  await worker.close()
+  await Promise.all([worker.close(), releaseWorker.close()])
   mail.close()
   await pool.end()
 }
