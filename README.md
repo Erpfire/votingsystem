@@ -212,3 +212,12 @@ The daily lineup rotates among open matchups using the Kolkata calendar date.
 Visitors can keep track of their picks on the same browser. Registered voters
 can also track their account picks across devices. Prediction accuracy uses
 final results, and the daily reminder is sent by email after opt-in.
+
+Browser reminders are optional and recur at 9 a.m. IST when polls are open.
+Generate a stable key pair with
+`pnpm --filter @voting/worker exec web-push generate-vapid-keys`.
+Put the keys in `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` and set
+`VAPID_CONTACT` to a `mailto:` or HTTPS contact. Restart the web app and
+worker after configuring them. Browser reminders require HTTPS or localhost.
+On iPhone, open Voting Desk from its Home Screen icon first.
+To unsubscribe, use **Turn off browser reminders** under **My picks**.

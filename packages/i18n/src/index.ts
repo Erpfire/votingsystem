@@ -101,3 +101,20 @@ const dailyHindi: typeof dailyEnglish = {
 }
 
 export const dailyCopy = (code: string) => code.toLowerCase().split('-')[0] === 'hi' ? dailyHindi : dailyEnglish
+
+const reminderEnglish = {
+  enable: 'Remind me tomorrow', disable: 'Turn off browser reminders',
+  on: 'Browser reminders are on for this device.', off: 'Browser reminders are off.',
+  denied: 'Allow notifications for this site in your browser settings to receive reminders.',
+  unavailable: 'Browser reminders are unavailable here. On iPhone, add Voting Desk to your Home Screen and open it there.',
+  failed: 'Could not update browser reminders. Try again.',
+}
+const reminderHindi: typeof reminderEnglish = {
+  enable: 'कल याद दिलाएँ', disable: 'ब्राउज़र रिमाइंडर बंद करें',
+  on: 'इस डिवाइस पर ब्राउज़र रिमाइंडर चालू हैं।', off: 'ब्राउज़र रिमाइंडर बंद हैं।',
+  denied: 'रिमाइंडर के लिए ब्राउज़र सेटिंग में इस साइट की सूचनाएँ मंज़ूर करें।',
+  unavailable: 'यहाँ ब्राउज़र रिमाइंडर उपलब्ध नहीं हैं। iPhone पर वोटिंग डेस्क को होम स्क्रीन में जोड़ें और वहाँ से खोलें।',
+  failed: 'ब्राउज़र रिमाइंडर बदले नहीं जा सके। फिर से कोशिश करें।',
+}
+
+export const reminderCopy = (code: string) => code.toLowerCase().split('-')[0] === 'hi' ? reminderHindi : reminderEnglish

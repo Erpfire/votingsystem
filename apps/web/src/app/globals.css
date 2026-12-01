@@ -230,3 +230,6 @@ input:not([type="checkbox"], [type="radio"]), textarea, select { max-inline-size
 .builder-roster button { display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 3.7rem; text-align: start; color: var(--text); padding: .35rem; border: 1px solid var(--line); background: var(--surface); border-radius: .5rem; cursor: pointer; }
 .builder-roster img, .builder-roster button span { width: 2.7rem; height: 2.7rem; flex: none; border-radius: .3rem; }
 .builder-roster button span { display: grid; place-items: center; font-weight: 700; background: #f4e6cc; }
+.browser-reminder { margin-block-start: .65rem; }
+.builder-actions > .browser-reminder { margin-block-start: 0; }
+.browser-reminder p { margin-block: .35rem; }

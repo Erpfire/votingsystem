@@ -36,3 +36,4 @@ export * from './profile'
 
 export * from './analytics'
 export * from './suggestions'
+export * from './browser-reminders'

@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "tsx": "^4.0.0",
-    "@types/nodemailer": "^8.0.2"
+    "@types/nodemailer": "^8.0.2",
+    "@types/web-push": "^3.6.4",
+    "tsx": "^4.0.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,10 +14,11 @@
     "start": "tsx src/index.ts"
   },
   "dependencies": {
-    "bullmq": "^5.0.0",
-    "nodemailer": "^10.6.2",
     "@voting/database": "workspace:*",
     "@voting/shared": "workspace:*",
-    "@voting/validation": "workspace:*"
+    "@voting/validation": "workspace:*",
+    "bullmq": "^5.0.0",
+    "nodemailer": "^10.6.2",
+    "web-push": "^4.0.0"
   }
 }

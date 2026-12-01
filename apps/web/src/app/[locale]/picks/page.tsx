@@ -1,3 +1,5 @@
+import { BrowserReminder } from '@/components/browser-reminder'
+import { browserReminderKey } from '@/lib/browser-reminders'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { voterActivity } from '@voting/database'
@@ -24,6 +26,7 @@ export default async function Picks({ params }: { params: Promise<{ locale: stri
         {' · '}{prediction.correct} {copy.settled} {prediction.decided} {copy.decided}
       </p> : <p>{copy.awaiting}</p>}
     </section>
+    <BrowserReminder locale={locale.code} publicKey={browserReminderKey()} />
     <section className="catalog">
       <h2>{copy.history}</h2>
       {!history.length && <p className="empty-state">{copy.empty}</p>}

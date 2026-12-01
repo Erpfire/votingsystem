@@ -59,3 +59,5 @@ export * from './batches'
 export * from './community'
 
 export * from './suggestions'
+
+export * from './browser-reminders'

@@ -1,5 +1,6 @@
 import { Worker } from 'bullmq'
 import { startMatchupWorker } from './matchup-worker'
+import { startBrowserReminders } from './browser-reminder-worker'
 import { startBatchRecovery } from './batch-recovery'
 import { startReleaseWorker } from './release-worker'
 import nodemailer from 'nodemailer'
@@ -48,10 +49,11 @@ const releaseWorker = startReleaseWorker(db, env.REDIS_URL)
 await Promise.all([worker.waitUntilReady(), releaseWorker.waitUntilReady()])
 const stopRecovery = startBatchRecovery(db, env.REDIS_URL)
 const stopMatchups = startMatchupWorker(db, env.REDIS_URL, env.AUTH_URL, (message) => mail.sendMail({ from: env.SMTP_FROM, ...message }))
+const stopPush = startBrowserReminders(db)
 console.log('Account verification worker ready')
 
 async function stop() {
-  await Promise.all([worker.close(), releaseWorker.close(), stopRecovery(), stopMatchups()])
+  await Promise.all([worker.close(), releaseWorker.close(), stopRecovery(), stopMatchups(), stopPush()])
   mail.close()
   await pool.end()
 }

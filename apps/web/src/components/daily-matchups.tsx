@@ -1,3 +1,5 @@
+import { BrowserReminder } from './browser-reminder'
+import { browserReminderKey } from '@/lib/browser-reminders'
 import Link from 'next/link'
 import { dailyCopy, deskCopy, homePath, matchupPath } from '@voting/i18n'
 import type { DailyLineup } from '@/lib/daily-lineup'
@@ -27,6 +29,7 @@ export function DailyMatchups({ items, locale }: { items: DailyLineup; locale: s
         <ShareMatchup title={labels.today} label={copy.challenge} copied={labels.copied} path={homePath(locale) + '#today-polls'} />
         <Link className="button" href="#browse-polls">{copy.keepVoting}</Link>
         <Link className="button" href="/account">{copy.remind}</Link>
+        <BrowserReminder locale={locale} publicKey={browserReminderKey()} />
       </div>
     </div>}
   </section>

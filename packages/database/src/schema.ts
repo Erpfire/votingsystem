@@ -377,3 +377,17 @@ export const matchupSuggestions = pgTable('matchup_suggestions', {
   uniqueIndex('matchup_suggestions_attribution_idx').on(table.comparisonId)
     .where(sql`${table.publishedFromSuggestion} = true`),
 ])
+
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: id(),
+  visitorHash: varchar('visitor_hash', { length: 64 }).notNull(),
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: varchar('p256dh', { length: 87 }).notNull(),
+  auth: varchar('auth', { length: 22 }).notNull(),
+  locale: varchar('locale', { length: 16 }).notNull(),
+  nextOn: date('next_on').notNull(),
+  leaseAt: instant('lease_at'),
+}, (table) => [
+  index('push_subscriptions_visitor_idx').on(table.visitorHash),
+  index('push_subscriptions_due_idx').on(table.nextOn, table.leaseAt),
+])
