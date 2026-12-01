@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
 import {
-  adminAuditLogs, contestants, contestantTranslations,
+  adminAuditLogs, comparisons, comparisonContestants, comparisonTranslations, contestants, contestantTranslations,
+  outboxEvents, stateVoteAggregates, voteAggregates, votes, defaultLocale, featuredComparison, saveComparison,
   createDatabase, emailVerificationTokens, findAccountByEmail, hashPassword,
   issueVerificationToken, users,
 } from '../src'
@@ -65,6 +67,48 @@ export async function deleteTestContent(ids: string[]) {
       await tx.delete(adminAuditLogs).where(inArray(adminAuditLogs.entityId, ids))
       await tx.delete(contestantTranslations).where(inArray(contestantTranslations.contestantId, ids))
       await tx.delete(contestants).where(inArray(contestants.id, ids))
+    })
+  } finally {
+    await pool.end()
+  }
+}
+
+type TestPolicy = (typeof comparisons.$inferSelect)['votingPolicy']
+
+export async function createTestPoll(policy: TestPolicy = 'ONE_PER_SESSION') {
+  const { db, pool } = createDatabase()
+  const slug = 'test-poll-' + randomUUID()
+  try {
+    const locale = await defaultLocale(db)
+    const launch = await featuredComparison(db, locale.id)
+    if (!launch) throw new Error('Launch matchup must be seeded.')
+    const account = await findAccountByEmail(db, process.env.BOOTSTRAP_ADMIN_EMAIL!.trim().toLowerCase())
+    if (!account) throw new Error('Bootstrap admin must be seeded.')
+    const contestantIds = launch.candidates.map(({ id }) => id)
+    const id = await saveComparison(db, {
+      categoryId: launch.category.id, contestantIds, slug, title: 'Voting test matchup',
+      description: 'An isolated matchup for automated testing.', status: 'PUBLISHED', votingStatus: 'OPEN',
+      votingPolicy: policy, votingPolicyConfig: {}, votingStartsAt: new Date(Date.now() - 60_000),
+      votingEndsAt: new Date(Date.now() + 3_600_000), prizePoolEnabled: false, isFeatured: false,
+    }, { actorId: account.id, languageId: locale.id })
+    return { id: id!, path: '/' + locale.code + '/' + launch.category.slug + '/' + slug, contestantIds }
+  } finally {
+    await pool.end()
+  }
+}
+
+export async function deleteTestPoll(id: string) {
+  const { db, pool } = createDatabase()
+  try {
+    await db.transaction(async (tx) => {
+      await tx.delete(outboxEvents).where(eq(outboxEvents.comparisonId, id))
+      await tx.delete(stateVoteAggregates).where(eq(stateVoteAggregates.comparisonId, id))
+      await tx.delete(votes).where(eq(votes.comparisonId, id))
+      await tx.delete(voteAggregates).where(eq(voteAggregates.comparisonId, id))
+      await tx.delete(comparisonContestants).where(eq(comparisonContestants.comparisonId, id))
+      await tx.delete(comparisonTranslations).where(eq(comparisonTranslations.comparisonId, id))
+      await tx.delete(adminAuditLogs).where(eq(adminAuditLogs.entityId, id))
+      await tx.delete(comparisons).where(eq(comparisons.id, id))
     })
   } finally {
     await pool.end()

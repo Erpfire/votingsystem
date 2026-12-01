@@ -33,6 +33,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <span>{copy.brand}</span>
             </Link>
             <div className="masthead-links">
+              <Link href={homePath(code) + "/results"} className="nav-link results-link">{copy.overview}</Link>
               <Link href={homePath(code) + "#browse-polls"} className="nav-link">{copy.matchups}</Link>
               <Link href={account ? '/account' : '/sign-in'} className="button">{account ? copy.account : copy.signIn}</Link>
             </div>

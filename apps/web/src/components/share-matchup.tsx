@@ -2,12 +2,15 @@
 
 import { useState } from 'react'
 
-export function ShareMatchup({ title, label = 'Share matchup', copied = 'Matchup link copied.' }: {
-  title: string; label?: string; copied?: string
+export function ShareMatchup({ title, pick, label = 'Share matchup', copied = 'Matchup link copied.' }: {
+  title: string; pick?: string; label?: string; copied?: string
 }) {
   const [status, setStatus] = useState('')
   async function share() {
-    const url = window.location.href
+    const target = new URL(window.location.href)
+    if (pick) target.searchParams.set('pick', pick)
+    else target.searchParams.delete('pick')
+    const url = target.href
     try {
       if (navigator.share) {
         await navigator.share({ title, url })

@@ -20,3 +20,5 @@ export * from './schema'
 export * from './content'
 
 export * from './localization'
+
+export * from './online-voting'

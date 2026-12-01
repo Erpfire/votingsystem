@@ -51,3 +51,5 @@ export const seedEnv = z.object({
 export * from './content'
 
 export * from './localization'
+
+export * from './voting'

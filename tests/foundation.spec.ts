@@ -45,7 +45,7 @@ test('featured matchup fits mobile and desktop and loads both placeholders', asy
     await page.setViewportSize({ width, height: 850 })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Narendra Modi vs Rahul Gandhi' })).toBeVisible()
-    await expect(page.getByText('0 total votes')).toHaveCount(2)
+    await expect(page.locator('.candidate-votes')).toHaveCount(2)
     const portraits = page.locator('img[src^="/candidates/"]')
     await expect(portraits).toHaveCount(2)
     for (const portrait of await portraits.all()) {

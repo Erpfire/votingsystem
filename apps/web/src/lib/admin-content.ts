@@ -59,7 +59,4 @@ export function contentError(error: unknown) {
   return Response.json({ error: 'The content operation failed. Try again.' }, { status: 500 })
 }
 
-export function sameOrigin(request: Request) {
-  const origin = request.headers.get('origin')
-  return origin === null || origin === new URL(process.env.AUTH_URL || request.url).origin
-}
+export { sameOrigin } from './request-origin'

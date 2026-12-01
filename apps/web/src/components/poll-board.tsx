@@ -4,8 +4,10 @@ import type { PublicComparison } from '@voting/database'
 
 export type PollCopy = { total: string; noVotes: string; matchup: string }
 
-export function PollBoard({ match, locale, copy, action, results }: {
-  match: PublicComparison; locale: string; copy?: PollCopy; action?: ReactNode; results?: ReactNode
+export function PollBoard({ match, locale, copy, action, candidateAction, picked, friendPick, friendLabel }: {
+  match: PublicComparison; locale: string; copy?: PollCopy; action?: ReactNode
+  candidateAction?: (candidate: PublicComparison['candidates'][number]) => ReactNode
+  picked?: string; friendPick?: string; friendLabel?: string
 }) {
   const format = new Intl.NumberFormat(locale)
   const total = match.candidates.reduce((sum, contestant) => sum + (contestant.totalVotes ?? 0n), 0n)
@@ -18,7 +20,7 @@ export function PollBoard({ match, locale, copy, action, results }: {
           const percent = total ? Number(count * 1000n / total) / 10 : 0
           const initials = contestant.name.split(' ').slice(0, 2).map((word) => Array.from(word)[0]).join('')
           return (
-            <article key={contestant.id} className="candidate" style={{ '--candidate-color':
+            <article key={contestant.id} className="candidate" data-picked={picked === contestant.id} style={{ '--candidate-color':
               contestant.accentColor ?? colors[index % colors.length] } as React.CSSProperties}>
               <div className="candidate-visual">
                 {contestant.imageUrl
@@ -26,16 +28,17 @@ export function PollBoard({ match, locale, copy, action, results }: {
                   : <span className="candidate-initials" aria-hidden="true">{initials}</span>}
               </div>
               <h3>{contestant.name}</h3>
+              {friendPick === contestant.id && <span className="friend-pick">{friendLabel}</span>}
               <p className="candidate-votes"><strong>{format.format(count)}</strong> {copy?.total ?? 'total votes'}</p>
               {total > 0n && <p className="candidate-percent">{format.format(percent)}%</p>}
+              {candidateAction?.(contestant)}
             </article>
           )
         })}
         {match.candidates.length === 2 && <span className="versus" aria-hidden="true">VS</span>}
       </div>
       {action}
-      {results ?? (
-        <div className="poll-results">
+      <div className="poll-results">
           <div className="result-track" aria-hidden="true">
             {total > 0n && match.candidates.map((contestant, index) => (
               <span key={contestant.id} style={{
@@ -45,8 +48,7 @@ export function PollBoard({ match, locale, copy, action, results }: {
             ))}
           </div>
           {total === 0n && <p>{copy?.noVotes ?? 'No votes recorded yet.'}</p>}
-        </div>
-      )}
+      </div>
     </section>
   )
 }

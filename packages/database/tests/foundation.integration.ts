@@ -4,7 +4,7 @@ import { emailAddress } from '@voting/validation'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
   authenticateAccount, completeRegistration, createDatabase, defaultLocale, emailVerificationTokens,
-  featuredComparison, findAccountByEmail, issueVerificationToken, voteAggregates, votes,
+  comparisons, featuredComparison, findAccountByEmail, issueVerificationToken, voteAggregates, votes,
 } from '../src'
 import { deleteTestAccount, expireTestVerification } from './fixtures'
 
@@ -25,11 +25,9 @@ describe('PostgreSQL foundation', () => {
       .toMatchObject({ isEnabled: true })
     const matchup = await featuredComparison(db, locale.id)
     expect(matchup?.title).toBe('Narendra Modi vs Rahul Gandhi')
-    expect(matchup?.candidates.map(({ name, totalVotes }) => [name, totalVotes])).toEqual([
-      ['Narendra Modi', 0n],
-      ['Rahul Gandhi', 0n],
-    ])
-    expect(await db.query.comparisons.findMany()).toMatchObject([
+    expect(matchup?.candidates.map(({ name }) => name)).toEqual(['Narendra Modi', 'Rahul Gandhi'])
+    expect(matchup?.candidates.every(({ totalVotes }) => typeof totalVotes === 'bigint')).toBe(true)
+    expect(await db.query.comparisons.findMany({ where: eq(comparisons.isFeatured, true) })).toMatchObject([
       { isFeatured: true, votingPolicy: 'CAPTCHA_GUEST', status: 'PUBLISHED' },
     ])
     expect(await findAccountByEmail(db, emailAddress.parse(process.env.BOOTSTRAP_ADMIN_EMAIL))).toMatchObject({
@@ -50,7 +48,7 @@ describe('PostgreSQL foundation', () => {
       await expect(operation).rejects.toMatchObject({ cause: { code } })
     }
     const inconsistentAggregate = db.transaction(async (tx) => {
-      await tx.update(voteAggregates).set({ totalVotes: 500n })
+      await tx.update(voteAggregates).set({ totalVotes: sql`${voteAggregates.totalVotes} + 1` })
         .where(sql`comparison_id = ${comparisonId} AND contestant_id = ${contestantId}`)
       tx.rollback()
     })

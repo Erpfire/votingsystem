@@ -143,3 +143,32 @@ input:not([type="checkbox"], [type="radio"]), textarea, select { max-inline-size
 .language-links a { padding: .3rem .58rem; border: 1px solid var(--line); border-radius: .25rem; background: var(--surface); }
 .language-links [aria-current="page"] { font-weight: 700; border-color: var(--green); color: var(--green); }
 [lang="hi"] h1, [lang="hi"] h2, [lang="hi"] h3 { line-height: 1.15; letter-spacing: 0; }
+
+.candidate-action { margin-block-start: .75rem; color: #fff; background: color-mix(in srgb, var(--candidate-color) 67%, #102439); border-color: transparent; }
+.candidate-action:hover { color: #fff; background: var(--text); }
+.candidate[data-picked="true"] { box-shadow: inset 0 0 0 2px var(--candidate-color); }
+.candidate-pick { display: inline-block; margin-block-start: .65rem; color: var(--green); font-weight: 700; }
+.vote-announcement { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem 1.25rem; }
+.open-indicator { display: inline-flex; gap: .4rem; align-items: center; color: var(--green); font-weight: 700; }
+.open-indicator i { inline-size: .5rem; block-size: .5rem; border-radius: 50%; background: var(--green); }
+.vote-dialog { color: var(--text); background: var(--surface); border: 1px solid var(--line); margin: auto; padding: clamp(1rem, 4vw, 1.75rem); inline-size: min(100% - 2rem, 30rem); max-block-size: calc(100dvh - 2rem); overflow: auto; }
+.vote-dialog::backdrop { background: #15243aa8; }
+.vote-dialog h2 { font-size: clamp(2rem, 6vw, 3.2rem); }
+.vote-dialog .vote-remember { display: flex; align-items: center; justify-content: start; gap: .5rem; }
+.voter-check { overflow-x: auto; }
+.state-breakdown { margin-block-start: 1.35rem; padding: clamp(.9rem, 3vw, 1.35rem); border: 1px solid var(--line); background: var(--surface); }
+.state-breakdown h2 { margin-block-end: .55rem; font-size: clamp(1.9rem, 4vw, 2.75rem); }
+.state-breakdown > p { color: var(--muted); }
+.state-leaderboard { display: grid; gap: .8rem; }
+.state-leaderboard > li { padding-block-start: .65rem; border-block-start: 1px solid var(--line); }
+.state-row-title, .state-labels { display: flex; justify-content: space-between; gap: .3rem 1rem; flex-wrap: wrap; }
+.state-labels { font-size: .86rem; margin-block-start: .25rem; color: var(--muted); }
+.state-row-title { margin-block-end: .3rem; }
+@media (max-width: 460px) { .candidate-action { font-size: .82rem; } }
+
+.friend-pick { display: inline-block; margin-block: .28rem; color: var(--green); font-size: .86rem; font-weight: 700; }
+.poll-countdown { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.poll-countdown b { color: var(--green); font-size: 1.05rem; }
+@media (max-width: 520px) { .masthead-links .nav-link:not(.results-link) { display: none; } }
+
+.state-chart { min-inline-size: 0; margin-block: .6rem .85rem; font-size: .8rem; }

@@ -2,8 +2,8 @@
 
 Voting Desk is a multilingual community comparison and voting platform. The
 [implementation blueprint](plan/newplan.txt) defines the architecture and
-phase order. Phase 1 provides a read-only matchup preview, verified accounts,
-and server-side admin access.
+phase order. Visitors can browse published matchups, cast votes, and see vote
+totals by Indian state or union territory.
 
 ## Run locally
 
@@ -31,7 +31,7 @@ pnpm dev
 ```
 
 - Open [Voting Desk](http://localhost:3000) for the seeded
-  Narendra Modi vs Rahul Gandhi preview or to register an account.
+  Narendra Modi vs Rahul Gandhi poll or to register an account.
 - Check [Mailpit](http://127.0.0.1:58025) for the verification link. The
   separate BullMQ worker sends the email over SMTP.
 - Sign in with the bootstrap credentials to open
@@ -81,3 +81,42 @@ Use **Admin → Translations** to translate categories, profiles, and matchups.
 English and Hindi interface copy ships with the application. New languages use
 English interface labels until their dictionaries are added, and use the configured
 fallback for missing content. The sitemap indexes published localized URLs.
+
+## Cast a vote
+
+Pick a contestant and select an Indian state or union territory. Guests on the
+local preview complete a small arithmetic check. Configure `TURNSTILE_SITE_KEY`
+and `TURNSTILE_SECRET_KEY` on public deployments for guest CAPTCHA. A verified
+account can save a state on its account page for one-click voting.
+
+Accepted votes update the public totals and state results immediately.
+The results endpoint reads the latest committed PostgreSQL totals. Automatic
+updates across open browsers are part of the realtime phase.
+
+## Editorial artwork
+
+The homepage image and matchup image were created with the built-in image
+generator and saved in `apps/web/public/editorial/`.
+
+- `india-election-desk.webp` — Generate a wide landscape 3:2 homepage editorial
+  photo for an independent Indian election-themed community polling site.
+  Photoreal editorial photograph in early warm daylight of a civic polling day
+  in India: an anonymous hand in the foreground holding up one ink-marked index
+  finger, and an authentic Indian flag (horizontal saffron, white with navy
+  Ashoka Chakra, green) waving outside an Indian sandstone civic building,
+  with soft out-of-focus foliage and street in the background. Calm, dignified,
+  journalistic and patriotic visual. Milk-ivory stone and soft green with
+  restrained saffron, neutral white, deep navy. Keep the hand and flag clearly
+  legible in both panoramic and 4:3 crops, compose key elements in central 65%.
+  Natural anatomy; no politicians, no party branding, no signage, no words,
+  no typography, no watermarks. One coherent photo suitable for the lead
+  visual beside poll text.
+- `india-polling-day.webp` — Generate a 3:2 horizontal photorealistic editorial
+  illustration for an Indian civic community polling site. Side view of a
+  small, orderly line of adult residents outside a modest Indian public polling
+  hall, a mix of ages and ordinary clothes, faces turned away and individually
+  unidentifiable. Sun-warmed ivory plaster, muted green trees, a small Indian
+  tricolor in the courtyard, respectful everyday election-day atmosphere.
+  Compose as a calm mid-distance editorial photo with enough definition at
+  thumbnail size. No political politicians, party branding, text, signage,
+  logos, or watermarks.
