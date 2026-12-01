@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-The repository is in the planning stage. Use [plan/newplan.txt](plan/newplan.txt) as the implementation blueprint and [plan/myplan.txt](plan/myplan.txt) for background. Follow the blueprint’s phased implementation order and check each phase’s exit criteria.
+The repository is in the planning stage. Use [plan/newplan.txt](plan/newplan.txt) as the sole implementation blueprint. Follow the blueprint’s phased implementation order and check each phase’s exit criteria.
 
 - `apps/web/src/` will contain Next.js locale routes, the admin dashboard, and the `/api/v1` handlers.
 - `apps/worker/src/` will run BullMQ jobs. `apps/realtime/src/` will relay committed PostgreSQL outbox events to Socket.IO clients.
