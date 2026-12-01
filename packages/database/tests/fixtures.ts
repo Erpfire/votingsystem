@@ -1,5 +1,6 @@
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import {
+  adminAuditLogs, contestants, contestantTranslations,
   createDatabase, emailVerificationTokens, findAccountByEmail, hashPassword,
   issueVerificationToken, users,
 } from '../src'
@@ -51,6 +52,20 @@ export async function suspendTestAccount(email: string) {
   const { db, pool } = createDatabase()
   try {
     await db.update(users).set({ status: 'SUSPENDED' }).where(eq(users.email, email))
+  } finally {
+    await pool.end()
+  }
+}
+
+export async function deleteTestContent(ids: string[]) {
+  if (!ids.length) return
+  const { db, pool } = createDatabase()
+  try {
+    await db.transaction(async (tx) => {
+      await tx.delete(adminAuditLogs).where(inArray(adminAuditLogs.entityId, ids))
+      await tx.delete(contestantTranslations).where(inArray(contestantTranslations.contestantId, ids))
+      await tx.delete(contestants).where(inArray(contestants.id, ids))
+    })
   } finally {
     await pool.end()
   }

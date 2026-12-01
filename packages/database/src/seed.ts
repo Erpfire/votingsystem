@@ -1,3 +1,4 @@
+import { and, eq, sql } from 'drizzle-orm'
 import { seedEnv } from '@voting/validation'
 import {
   createDatabase, hashPassword, users, indianStates, languages, categories, categoryTranslations,
@@ -21,6 +22,10 @@ const candidates = [
     accentColor: '#c87b31',
     en: 'Narendra Modi',
     hi: 'नरेंद्र मोदी',
+    terms: 3,
+    role: { en: 'Prime Minister of India from June 2014.', hi: 'जून 2014 से भारत के प्रधानमंत्री।' },
+    profile: { en: 'Elected to the Lok Sabha in 2014, 2019, and 2024. Represents Varanasi in the 18th Lok Sabha.',
+      hi: '2014, 2019 और 2024 में लोकसभा के लिए निर्वाचित। 18वीं लोकसभा में वाराणसी का प्रतिनिधित्व करते हैं।' },
   },
   {
     id: 'c7204e61-6f5a-45e2-8a2c-a99c668501e0',
@@ -28,6 +33,10 @@ const candidates = [
     accentColor: '#489a82',
     en: 'Rahul Gandhi',
     hi: 'राहुल गांधी',
+    terms: 5,
+    role: { en: 'Leader of the Opposition in the 18th Lok Sabha.', hi: '18वीं लोकसभा में विपक्ष के नेता।' },
+    profile: { en: 'First elected to the Lok Sabha in 2004. Represents Rae Bareli in the 18th Lok Sabha.',
+      hi: 'पहली बार 2004 में लोकसभा के लिए निर्वाचित। 18वीं लोकसभा में रायबरेली का प्रतिनिधित्व करते हैं।' },
   },
 ] as const
 
@@ -67,6 +76,12 @@ try {
     await tx.insert(contestants).values(candidates.map(({ id, imageUrl, accentColor }) => ({
       id, imageUrl, accentColor,
     }))).onConflictDoNothing()
+    for (const candidate of candidates) {
+      await tx.update(contestants).set({ stats: [{
+        key: 'lok-sabha-terms', label: 'Lok Sabha terms through 2024', value: candidate.terms, max: 5,
+      }] }).where(and(eq(contestants.id, candidate.id), sql`${contestants.stats} = '[]'::jsonb`,
+        eq(contestants.updatedAt, contestants.createdAt)))
+    }
 
     await tx.insert(comparisons).values({
       id: launch,
@@ -112,13 +127,17 @@ try {
         slug: 'narendra-modi-vs-rahul-gandhi',
         description: localized.description,
       }).onConflictDoNothing()
-      await tx.insert(contestantTranslations).values(candidates.map((candidate) => ({
-        contestantId: candidate.id,
-        languageId: language.id,
-        name: candidate[code],
-        introduction: localized.introduction,
-        description: localized.introduction,
-      }))).onConflictDoNothing()
+      for (const candidate of candidates) {
+        const translation = { name: candidate[code], introduction: candidate.role[code], description: candidate.profile[code] }
+        await tx.insert(contestantTranslations).values({
+          contestantId: candidate.id, languageId: language.id, ...translation,
+        }).onConflictDoUpdate({
+          target: [contestantTranslations.contestantId, contestantTranslations.languageId],
+          set: { introduction: translation.introduction, description: translation.description },
+          setWhere: and(eq(contestantTranslations.introduction, localized.introduction),
+            eq(contestantTranslations.description, localized.introduction)),
+        })
+      }
     }
 
     await tx.insert(comparisonContestants).values(candidates.map(({ id }, displayOrder) => ({

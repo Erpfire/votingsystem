@@ -54,7 +54,7 @@ test('featured matchup fits mobile and desktop and loads both placeholders', asy
     }
     const layout = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth > innerWidth,
-      numbers: getComputedStyle(document.querySelector('.candidate p span')!).fontVariantNumeric,
+      numbers: getComputedStyle(document.querySelector('.candidate-votes strong')!).fontVariantNumeric,
     }))
     expect(layout).toEqual({ overflow: false, numbers: 'tabular-nums' })
   }

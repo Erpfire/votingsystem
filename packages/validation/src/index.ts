@@ -47,3 +47,5 @@ export const seedEnv = z.object({
   BOOTSTRAP_ADMIN_PASSWORD: newPassword,
   BOOTSTRAP_ADMIN_NAME: personName,
 })
+
+export * from './content'

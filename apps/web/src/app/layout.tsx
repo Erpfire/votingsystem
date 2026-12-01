@@ -1,17 +1,22 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { connection } from 'next/server'
-import { getDefaultLocale } from '../lib/database'
+import { getCurrentAccount } from '@/lib/auth'
+import { getDefaultLocale } from '@/lib/database'
+import '@fontsource/dm-sans/400.css'
+import '@fontsource/dm-sans/600.css'
+import '@fontsource/dm-sans/700.css'
+import '@fontsource/barlow-condensed/700.css'
 import './globals.css'
 
 export const metadata: Metadata = {
   title: { default: 'Voting Desk', template: '%s | Voting Desk' },
-  description: 'A community comparison and voting platform.',
+  description: 'Independent community polls and side-by-side comparisons.',
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection()
-  const { code, direction } = await getDefaultLocale()
+  const [{ code, direction }, account] = await Promise.all([getDefaultLocale(), getCurrentAccount()])
 
   return (
     <html lang={code} dir={direction}>
@@ -23,13 +28,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
               <span>Voting Desk</span>
             </Link>
-            <Link href="/sign-in" className="nav-link">Sign in</Link>
+            <div className="masthead-links">
+              <Link href="/#browse-polls" className="nav-link">Matchups</Link>
+              <Link href={account ? '/account' : '/sign-in'} className="button">{account ? 'My account' : 'Sign in'}</Link>
+            </div>
           </nav>
         </header>
         <main id="main" className="site-width main-content">{children}</main>
         <footer className="site-width footer">
-          <p>Voting Desk</p>
-          <span>Community polls</span>
+          <Link href="/">Voting Desk</Link><p>Independent community polling</p>
         </footer>
       </body>
     </html>

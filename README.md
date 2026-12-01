@@ -60,3 +60,15 @@ Stop `pnpm dev` before running the browser suite. Playwright starts the built
 web app, the verification worker, and the realtime health service on their
 local ports. Run `pnpm db:generate` after changing the Drizzle schema and
 commit the generated migration with the schema changes.
+
+## Manage the public desk
+
+Use the admin area to publish categories, contestants, and matchups. Upload a
+JPG, PNG, or WebP up to 5 MB when editing a contestant. The development
+server uses the local MinIO bucket by default. Set the optional S3 variables
+for an existing private bucket outside development. For direct uploads,
+allow the web origin to send PUT requests with a Content-Type header.
+
+Seeded candidate biographies and term counts come from the Digital Sansad
+profiles for [Narendra Modi](https://sansad.in/ls/members/biographyM/4589)
+and [Rahul Gandhi](https://sansad.in/ls/members/biographyM/4074).

@@ -16,3 +16,5 @@ export type Database = ReturnType<typeof createDatabase>['db']
 export * from './accounts'
 export * from './foundation'
 export * from './schema'
+
+export * from './content'

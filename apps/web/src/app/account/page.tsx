@@ -17,7 +17,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
       <h1>Your account</h1>
       <p>Signed in as <strong>{account.name}</strong>.</p>
       {admin === 'denied' && <p className="form-error" role="alert">Your account cannot access the admin area.</p>}
-      {hasRole(account, ['ADMIN', 'SUPER_ADMIN']) && (
+      {hasRole(account, ['ADMIN', 'SUPER_ADMIN', 'EDITOR']) && (
         <p className="account-note"><Link href="/admin">Open admin area</Link></p>
       )}
       <form action={logout} className="account-form">
