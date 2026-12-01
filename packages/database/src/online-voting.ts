@@ -46,14 +46,13 @@ export async function votingInfo(db: Reader, id: string) {
 }
 
 export async function readVoteResults(db: Reader, id: string) {
-  const [candidates, states] = await Promise.all([
-    db.select({ contestantId: comparisonContestants.contestantId, totalVotes: voteAggregates.totalVotes })
+  const candidates = await db.select({ contestantId: comparisonContestants.contestantId, totalVotes: voteAggregates.totalVotes })
       .from(comparisonContestants).innerJoin(contestants, eq(contestants.id, comparisonContestants.contestantId))
       .leftJoin(voteAggregates, and(eq(voteAggregates.comparisonId, comparisonContestants.comparisonId),
         eq(voteAggregates.contestantId, comparisonContestants.contestantId)))
       .where(and(eq(comparisonContestants.comparisonId, id), eq(contestants.status, 'PUBLISHED')))
-      .orderBy(asc(comparisonContestants.displayOrder), asc(comparisonContestants.contestantId)),
-    db.select({
+      .orderBy(asc(comparisonContestants.displayOrder), asc(comparisonContestants.contestantId))
+  const states = await db.select({
       stateCode: indianStates.code, stateName: indianStates.name, contestantId: stateVoteAggregates.contestantId,
       totalVotes: stateVoteAggregates.totalVotes,
     }).from(stateVoteAggregates).innerJoin(indianStates, eq(indianStates.code, stateVoteAggregates.stateCode))
@@ -61,10 +60,13 @@ export async function readVoteResults(db: Reader, id: string) {
         eq(comparisonContestants.contestantId, stateVoteAggregates.contestantId)))
       .innerJoin(contestants, eq(contestants.id, comparisonContestants.contestantId))
       .where(and(eq(stateVoteAggregates.comparisonId, id), eq(contestants.status, 'PUBLISHED')))
-      .orderBy(asc(indianStates.name), asc(stateVoteAggregates.contestantId)),
-  ])
+      .orderBy(asc(indianStates.name), asc(stateVoteAggregates.contestantId))
+  const revision = await db.query.outboxEvents.findFirst({
+      columns: { id: true }, where: eq(outboxEvents.comparisonId, id), orderBy: desc(outboxEvents.id),
+  })
   return {
     comparisonId: id,
+    revision: revision?.id.toString() ?? '0',
     totalVotes: candidates.reduce((total, row) => total + (row.totalVotes ?? 0n), 0n).toString(),
     contestants: candidates.map(({ contestantId, totalVotes }) => ({ contestantId, totalVotes: (totalVotes ?? 0n).toString() })),
     states: states.map((state) => ({ ...state, totalVotes: state.totalVotes.toString() })),
@@ -174,8 +176,10 @@ export function castVote(db: Database, input: VoteInput) {
       set: { totalVotes: sql`${stateVoteAggregates.totalVotes} + 1` },
     })
     const results = await readVoteResults(tx, match.id)
-    await tx.insert(outboxEvents).values({ comparisonId: match.id, eventType: 'VOTE_TOTAL_UPDATED', payload: results })
-    return { created: true, results }
+    const [event] = await tx.insert(outboxEvents).values({
+      comparisonId: match.id, eventType: 'VOTE_TOTAL_UPDATED', payload: results,
+    }).returning({ id: outboxEvents.id })
+    return { created: true, results: { ...results, revision: event.id.toString() } }
   })
 }
 

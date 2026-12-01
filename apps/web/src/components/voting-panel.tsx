@@ -7,6 +7,7 @@ import { deskCopy } from '@voting/i18n'
 import type { CaptchaChallenge } from '@/lib/vote-captcha'
 import { PollBoard } from './poll-board'
 import { StateResults } from './state-results'
+import { useLiveResults } from './use-live-results'
 import { TurnstileCheck } from './turnstile-check'
 import { ShareMatchup } from './share-matchup'
 
@@ -24,10 +25,10 @@ async function responseValue(url: string, method: string, body: object) {
   return result
 }
 
-export function VotingPanel({ match, locale, states, initialResults, initialChoice, defaultState, signedIn, status, details, friendPick }: {
+export function VotingPanel({ match, locale, states, initialResults, initialChoice, defaultState, signedIn, status, details, friendPick, realtimeEndpoint }: {
   match: PublicComparison; locale: string; states: StateOption[]; initialResults: PublicVoteResults;
   initialChoice: Choice | null; defaultState?: string | null; signedIn: boolean;
-  status: 'open' | 'closed' | 'scheduled' | 'paused'; details?: boolean; friendPick?: string;
+  status: 'open' | 'closed' | 'scheduled' | 'paused'; details?: boolean; friendPick?: string; realtimeEndpoint?: string;
 }) {
   const copy = deskCopy(locale)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -35,7 +36,7 @@ export function VotingPanel({ match, locale, states, initialResults, initialChoi
   const submission = useRef<{ key: string; contestant: string; state: string } | null>(null)
   const sending = useRef(false)
   const starting = useRef(false)
-  const [results, setResults] = useState(initialResults)
+  const { results, applyResults, connected } = useLiveResults(initialResults, realtimeEndpoint)
   const [recorded, setRecorded] = useState(initialChoice)
   const [state, setState] = useState(defaultState ?? initialChoice?.stateCode ?? '')
   const [forceState, setForceState] = useState(false)
@@ -74,7 +75,7 @@ export function VotingPanel({ match, locale, states, initialResults, initialChoi
       const result = await responseValue('/api/v1/comparisons/' + match.id + '/votes', 'POST', {
         contestantId: contestant, stateCode: nextState, idempotencyKey: key, captchaToken,
       }) as PublicVoteResults
-      setResults(result)
+      applyResults(result)
       setRecorded({ contestantId: contestant, stateCode: nextState })
       setReceipt(true)
       submission.current = null
@@ -162,6 +163,7 @@ export function VotingPanel({ match, locale, states, initialResults, initialChoi
       }}
       action={<div className="board-notice vote-announcement">
         {status === 'open' ? <span className="open-indicator"><i />{copy.open}</span> : <span>{copy[status]}</span>}
+        {connected && <span className="live-indicator">{copy.liveResults}</span>}
         {requiresRegistration && status === 'open' && <Link className="button" href="/sign-in">{copy.signInVote}</Link>}
         {signedIn && defaultState && !locked && status === 'open' && <button type="button" className="text-link"
           onClick={() => setForceState(true)} aria-pressed={forceState}>{copy.changeState}</button>}

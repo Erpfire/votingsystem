@@ -19,7 +19,7 @@ const english = {
   sessionFailure: 'Could not start voting. Try again.', retry: 'Try again.', signInVote: 'Sign in to vote',
   captchaUnavailable: 'Guest verification is unavailable. Sign in to vote.',
   keepState: 'Use this state for future votes', next: 'Next matchup', related: 'More matchups',
-  open: 'Voting open', friendPick: 'Friend’s pick', today: 'Today’s matchups', overview: 'Public results', daysLeft: 'days', closeCountdown: 'Time until voting closes',
+  liveResults: 'Live results', open: 'Voting open', friendPick: 'Friend’s pick', today: 'Today’s matchups', overview: 'Public results', daysLeft: 'days', closeCountdown: 'Time until voting closes',
 
 }
 
@@ -42,7 +42,7 @@ const hindi: typeof english = {
   sessionFailure: 'मतदान शुरू नहीं हो सका। फिर से कोशिश करें।', retry: 'फिर कोशिश करें।', signInVote: 'मत देने के लिए साइन इन करें',
   captchaUnavailable: 'अतिथि जाँच उपलब्ध नहीं है। मत देने के लिए साइन इन करें।',
   keepState: 'आगे के मतदान के लिए यह राज्य रखें', next: 'अगला मुकाबला', related: 'अन्य मुकाबले',
-  open: 'मतदान जारी', friendPick: 'दोस्त की पसंद', today: 'आज के मुकाबले', overview: 'सार्वजनिक परिणाम', daysLeft: 'दिन', closeCountdown: 'मतदान बंद होने तक',
+  liveResults: 'लाइव परिणाम', open: 'मतदान जारी', friendPick: 'दोस्त की पसंद', today: 'आज के मुकाबले', overview: 'सार्वजनिक परिणाम', daysLeft: 'दिन', closeCountdown: 'मतदान बंद होने तक',
 
 }
 

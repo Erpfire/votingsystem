@@ -4,7 +4,7 @@
     "dev": {
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "AUTH_SECRET", "AUTH_URL", "SMTP_*", "S3_*", "MINIO_*", "AWS_*", "TURNSTILE_*", "REALTIME_PORT"]
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "AUTH_SECRET", "AUTH_URL", "SMTP_*", "S3_*", "MINIO_*", "AWS_*", "TURNSTILE_*", "REALTIME_*"]
     },
     "build": { "dependsOn": ["^build", "^typecheck"], "outputs": [".next/**", "!.next/cache/**"] },
     "typecheck": { "dependsOn": ["^typecheck"], "outputs": [] }

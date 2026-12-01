@@ -1,6 +1,7 @@
 import { pollIsOpen, selectStates, visitorVote, voteProfile, type PublicComparison } from '@voting/database'
 import { getCurrentAccount } from '@/lib/auth'
 import { getDatabase } from '@/lib/database'
+import { realtimeUrl } from '@/lib/realtime'
 import { publicResults } from '@/lib/public-votes'
 import { voterHash } from '@/lib/voter-session'
 import { VotingPanel } from './voting-panel'
@@ -22,5 +23,5 @@ export async function VotingDeskPoll({ match, locale, details, friendPick }: {
     : match.votingStatus === 'SCHEDULED' || match.votingStartsAt > now ? 'scheduled' : 'closed'
 
   return <VotingPanel key={match.id} match={match} locale={locale} states={states} initialResults={results} initialChoice={prior}
-    defaultState={profile?.defaultStateCode} signedIn={Boolean(account)} status={status} details={details} friendPick={friendPick} />
+    realtimeEndpoint={realtimeUrl()} defaultState={profile?.defaultStateCode} signedIn={Boolean(account)} status={status} details={details} friendPick={friendPick} />
 }

@@ -172,3 +172,5 @@ input:not([type="checkbox"], [type="radio"]), textarea, select { max-inline-size
 @media (max-width: 520px) { .masthead-links .nav-link:not(.results-link) { display: none; } }
 
 .state-chart { min-inline-size: 0; margin-block: .6rem .85rem; font-size: .8rem; }
+
+.live-indicator { font-size: .82rem; font-weight: 700; color: var(--green); }

@@ -90,8 +90,9 @@ and `TURNSTILE_SECRET_KEY` on public deployments for guest CAPTCHA. A verified
 account can save a state on its account page for one-click voting.
 
 Accepted votes update the public totals and state results immediately.
-The results endpoint reads the latest committed PostgreSQL totals. Automatic
-updates across open browsers are part of the realtime phase.
+The results endpoint and the separate Socket.IO relay read committed
+PostgreSQL totals. Open browsers receive updates for the matchup they are
+viewing. Set `REALTIME_URL` to the public HTTPS relay URL when deploying.
 
 ## Editorial artwork
 

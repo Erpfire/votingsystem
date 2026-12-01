@@ -22,7 +22,7 @@ describe('authoritative online voting', () => {
       await expect(castVote(db, { ...input, stateCode: 'DL' })).rejects.toMatchObject({ code: 'REQUEST_CONFLICT' })
       await expect(castVote(db, { ...input, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: 'ALREADY_VOTED' })
       const events = await db.query.outboxEvents.findMany({ where: eq(outboxEvents.comparisonId, poll.id) })
-      expect(events).toMatchObject([{ eventType: 'VOTE_TOTAL_UPDATED', status: 'PENDING', payload: b.results }])
+      expect(events).toMatchObject([{ eventType: 'VOTE_TOTAL_UPDATED', payload: { comparisonId: poll.id, totalVotes: '1', states: b.results.states } }])
     } finally {
       await deleteTestPoll(poll.id)
     }

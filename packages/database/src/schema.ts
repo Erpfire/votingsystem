@@ -297,6 +297,7 @@ export const outboxEvents = pgTable('outbox_events', {
   createdAt: createdAt(),
   publishedAt: instant('published_at'),
 }, (table) => [
+  index('outbox_events_comparison_revision_idx').on(table.comparisonId, table.id),
   index('outbox_events_pending_idx').on(table.id).where(sql`${table.status} = 'PENDING'`),
 ])
 

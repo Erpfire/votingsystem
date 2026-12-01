@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@types/pg": "^8.0.0",
     "tsx": "^4.0.0"
   },
   "scripts": {
@@ -12,6 +13,13 @@
     "start": "tsx src/index.ts"
   },
   "dependencies": {
-    "@voting/validation": "workspace:*"
+    "@socket.io/redis-adapter": "^8.3.0",
+    "@voting/database": "workspace:^",
+    "@voting/shared": "workspace:^",
+    "@voting/validation": "workspace:*",
+    "drizzle-orm": "^0.45.0",
+    "ioredis": "5.11.1",
+    "socket.io": "^4.8.4",
+    "zod": "^4.0.0"
   }
 }
