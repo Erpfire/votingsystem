@@ -152,3 +152,48 @@ count uses the published contestant order as the tiebreaker. A poll with no
 votes awards no prizes. Pending collected releases settle before the draw.
 The app issues claim codes, sends email notifications through the worker,
 and records manual payout status under **Admin → Prize payouts**.
+
+## Production with Docker and Caddy
+
+Point the web domain and its `ws` subdomain at the VPS. Copy
+`Caddyfile.example` into the shared Caddy configuration with your real
+domains. Connect Caddy to the external `proxy` network and publish HTTPS
+and HTTP only from Caddy. PostgreSQL, Redis, MinIO, and the app processes
+exchange traffic over the project network. The worker can reach your SMTP
+provider, and the browser uploads images through the web service.
+
+On a VPS with 8 GB RAM, add a 4 GB swap file if the host needs more headroom
+for the image build. On Ubuntu with no existing `/swapfile`:
+
+```bash
+sudo fallocate -l 4G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+```
+
+Add `/swapfile none swap sw 0 0` to `/etc/fstab` if it should persist.
+
+```bash
+ssh deploy@your-vps
+git clone https://github.com/Erpfire/votingsystem.git
+cd votingsystem
+install -m 600 .env.production.example .env.production
+docker network inspect proxy >/dev/null 2>&1 || docker network create proxy
+```
+
+Fill in `.env.production` with fresh secrets, your SMTP credentials, public
+URLs and Turnstile keys. Use URL-safe passwords or percent-encode them in
+`DATABASE_URL=postgresql://voting:<password>@postgres:5432/voting` and
+`REDIS_URL=redis://:<password>@redis:6379/0`. The database initializer runs
+migrations before the app processes start.
+
+```bash
+docker compose --env-file .env.production -f compose.production.yml up -d --build --wait
+docker compose --env-file .env.production -f compose.production.yml ps
+```
+
+On subsequent deployments, run `git pull --ff-only` followed by the same
+Compose command. Back up the PostgreSQL and MinIO volumes before updates.
+The production health endpoints are `/api/healthz` on the web app and
+`/healthz` on the websocket host.

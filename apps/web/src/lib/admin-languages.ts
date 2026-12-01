@@ -5,6 +5,7 @@ import {
 import { z } from 'zod'
 import { contentAdmin, ContentInputError, kindInput } from './admin-content'
 import { getDatabase } from './database'
+import { invalidatePublicCatalog } from './public-cache'
 import type { getCurrentAccount } from './auth'
 
 export async function languageAdmin() {
@@ -15,13 +16,15 @@ export async function languageAdmin() {
 const translationAddress = z.object({ kind: kindInput, entityId: z.uuid(), languageId: z.uuid() })
 type Account = NonNullable<Awaited<ReturnType<typeof getCurrentAccount>>>
 
-export function updateLanguage(actor: Account, input: unknown, id?: string) {
+export async function updateLanguage(actor: Account, input: unknown, id?: string) {
   const result = languageInput.safeParse(input)
   if (!result.success) throw new ContentInputError(result.error.issues[0].message)
-  return saveLanguage(getDatabase(), result.data, actor.id, id)
+  const language = await saveLanguage(getDatabase(), result.data, actor.id, id)
+  if (language) await invalidatePublicCatalog()
+  return language
 }
 
-export function updateTranslation(actor: Account, input: unknown) {
+export async function updateTranslation(actor: Account, input: unknown) {
   const envelope = z.object({ address: translationAddress, fields: z.unknown() }).safeParse(input)
   if (!envelope.success) throw new ContentInputError('Choose a valid record and language.')
   const { address, fields } = envelope.data
@@ -29,7 +32,9 @@ export function updateTranslation(actor: Account, input: unknown) {
   if (address.kind === 'categories') {
     const result = categoryTranslationInput.safeParse(fields)
     if (!result.success) throw new ContentInputError(result.error.issues[0].message)
-    return saveTranslation(getDatabase(), { ...base, kind: 'categories', input: result.data })
+    const id = await saveTranslation(getDatabase(), { ...base, kind: 'categories', input: result.data })
+    await invalidatePublicCatalog()
+    return id
   }
   if (address.kind === 'comparisons') {
     const result = comparisonTranslationInput.safeParse(fields)

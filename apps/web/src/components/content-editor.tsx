@@ -69,12 +69,6 @@ export function ContentEditor({ kind, record, categories, contestants }: {
         Object.assign(input, { name: text('name'), introduction: text('introduction'),
           accentColor: text('accentColor') || null, stats: JSON.parse(text('stats') || '[]'),
           sections: JSON.parse(text('sections') || '[]') })
-        const file = data.get('image')
-        if (file instanceof File && file.size > 0) {
-          const key = pendingUpload ?? await uploadImage(file)
-          setPendingUpload(key)
-          input.uploadKey = key
-        }
       } else {
         Object.assign(input, { title: text('title'), slug: text('slug'), categoryId: text('categoryId'),
           contestantIds: data.getAll('contestantIds'), votingStartsAt: text('votingStartsAt') + ':00Z',
@@ -82,6 +76,12 @@ export function ContentEditor({ kind, record, categories, contestants }: {
           votingPolicy: text('votingPolicy'), isFeatured: data.has('isFeatured'), prizePoolEnabled: data.has('prizePoolEnabled'),
           votingPolicyConfig: { intervalSeconds: optional('intervalSeconds'), maxVotes: optional('maxVotes'),
             windowSeconds: optional('windowSeconds') } })
+      }
+      const file = data.get('image')
+      if (file instanceof File && file.size > 0) {
+        const key = pendingUpload ?? await uploadImage(file)
+        setPendingUpload(key)
+        input.uploadKey = key
       }
       const result = await jsonRequest(endpoint, record.id ? 'PATCH' : 'POST', input)
       setPendingUpload(undefined)
@@ -135,9 +135,11 @@ export function ContentEditor({ kind, record, categories, contestants }: {
           </select></Field>
           <Field label="Sort order"><input name="sortOrder" type="number" min={0} defaultValue={record.sortOrder ?? 0} /></Field>
         </>}
+        {kind !== 'comparisons' && <>
+          {record.imageUrl && <img alt={'Current ' + label + ' image'} src={record.imageUrl} width={88} height={88} />}
+          <Field label={kind === 'contestants' ? 'Contestant photo' : 'Category image'}><input type="file" name="image" accept="image/jpeg,image/png,image/webp" onChange={() => setPendingUpload(undefined)} /></Field>
+        </>}
         {kind === 'contestants' && <>
-          {record.imageUrl && <img alt="Current contestant image" src={record.imageUrl} width={88} height={88} />}
-          <Field label="Contestant photo"><input type="file" name="image" accept="image/jpeg,image/png,image/webp" onChange={() => setPendingUpload(undefined)} /></Field>
           <Field label="Accent color (hex)"><input name="accentColor" defaultValue={record.accentColor ?? ''} placeholder="#b65216" /></Field>
           <Field label="Statistics (JSON)"><textarea name="stats" defaultValue={JSON.stringify(record.stats ?? [], null, 2)} /></Field>
           <p className="field-note">Each statistic uses key, label, value, and max.</p>

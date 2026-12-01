@@ -1,0 +1,7 @@
+yourdomain.com {
+    reverse_proxy votingsystem-web:3000
+}
+
+ws.yourdomain.com {
+    reverse_proxy votingsystem-realtime:4000
+}

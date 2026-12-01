@@ -1,3 +1,4 @@
+import { cachePublic } from '@/lib/public-cache'
 import { featuredComparison, publicCategories, publicComparisons } from '@voting/database'
 import { HomeContent } from '@/components/public-content'
 import { VotingDeskPoll } from '@/components/voting-desk-poll'
@@ -10,7 +11,7 @@ export async function LocalizedHome({ locale, query }: { locale: DeskLocale; que
   const db = getDatabase()
   const [featured, matches, categories, alternatives] = await Promise.all([
     featuredComparison(db, locale.langIds), publicComparisons(db, locale.langIds, { search }),
-    publicCategories(db, locale.langIds), alternatePaths(locale),
+    cachePublic(['categories', ...locale.langIds], () => publicCategories(db, locale.langIds)), alternatePaths(locale),
   ])
   return <HomeContent featured={featured} matches={matches} categories={categories} locale={locale.code} search={search}
     pollBoard={featured && !search ? <VotingDeskPoll match={featured} locale={locale.code} /> : null}

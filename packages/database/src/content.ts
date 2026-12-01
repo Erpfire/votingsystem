@@ -9,7 +9,7 @@ import {
 export type ContentKind = 'categories' | 'contestants' | 'comparisons'
 export class ContentConflict extends Error {}
 const tables = { categories, contestants, comparisons }
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 type Context = { actorId: string; languageId: string; id?: string }
 
 export async function contentIndex(db: Database, languageId: string) {
@@ -32,10 +32,11 @@ async function audit(tx: Transaction, actorId: string, kind: ContentKind, id: st
   await tx.insert(adminAuditLogs).values({ adminId: actorId, action, entityType: kind, entityId: id })
 }
 
-export function saveCategory(db: Database, input: CategoryInput, context: Context) {
+export function saveCategory(db: Database, input: CategoryInput, context: Context, imageKey?: string) {
   return db.transaction(async (tx) => {
     const { actorId, languageId, id } = context
-    const { parentId, status, sortOrder, ...translation } = input
+    const { parentId, status, sortOrder, name, slug, description } = input
+    const translation = { name, slug, description }
     if (parentId && id) {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('voting-category-tree'))`)
       let ancestor: string | null = parentId
@@ -49,7 +50,9 @@ export function saveCategory(db: Database, input: CategoryInput, context: Contex
         ancestor = row?.parentId ?? null
       }
     }
-    const data = { parentId, status, sortOrder, updatedAt: new Date() }
+    const data = { parentId, status, sortOrder, updatedAt: new Date(),
+      ...(imageKey ? { imageKey, imageUrl: '/media/' + imageKey } : {}),
+    }
     const [saved] = id ? await tx.update(categories).set(data).where(eq(categories.id, id)).returning()
       : await tx.insert(categories).values(data).returning()
     if (!saved) return null
@@ -79,54 +82,83 @@ export function saveContestant(db: Database, input: ContestantInput, context: Co
 }
 
 export function saveComparison(db: Database, input: ComparisonInput, context: Context) {
-  return db.transaction(async (tx) => {
-    const { actorId, languageId, id } = context
-    const { contestantIds, title, slug, description, ...fields } = input
-    const [existing] = id ? await tx.select().from(comparisons).where(eq(comparisons.id, id)).for('update') : []
-    if (id && !existing) return null
-    if (existing?.closedProcessedAt && fields.votingStatus !== 'CLOSED') {
-      throw new ContentConflict('Voting is final once results and prizes have been assigned.')
-    }
-    const activeCategory = await tx.query.categories.findFirst({ where: eq(categories.id, fields.categoryId) })
-    const selected = await tx.query.contestants.findMany({ where: inArray(contestants.id, contestantIds) })
-    if (!activeCategory || selected.length !== contestantIds.length) throw new ContentConflict('Choose existing content.')
-    if (fields.status === 'PUBLISHED' && (activeCategory.status !== 'PUBLISHED'
-      || selected.some((contestant) => contestant.status !== 'PUBLISHED'))) {
-      throw new ContentConflict('Publish the category and each selected contestant first.')
-    }
-    const old = existing ? await tx.query.comparisonContestants.findMany({
-      where: eq(comparisonContestants.comparisonId, existing.id),
-    }) : []
-    const removed = old.filter((entrant) => !contestantIds.includes(entrant.contestantId)).map((entrant) => entrant.contestantId)
-    if (existing && removed.length) {
-      const [pastVote, pastBatch] = await Promise.all([
-        tx.query.votes.findFirst({ where: and(eq(votes.comparisonId, existing.id), inArray(votes.contestantId, removed)) }),
-        tx.query.voteBatches.findFirst({ where: and(eq(voteBatches.comparisonId, existing.id), inArray(voteBatches.contestantId, removed)) }),
-      ])
-      if (pastVote || pastBatch || (existing.winnerContestantId && removed.includes(existing.winnerContestantId))) {
-        throw new ContentConflict('Contestants with recorded votes or batches must stay on the matchup.')
-      }
-    }
-    const now = new Date()
-    const data = { ...fields, updatedAt: now, publishedAt: fields.status === 'PUBLISHED' ? (existing?.publishedAt ?? now) : null }
-    const [saved] = id ? await tx.update(comparisons).set(data).where(eq(comparisons.id, id)).returning()
-      : await tx.insert(comparisons).values({ ...data, createdBy: actorId }).returning()
+  return db.transaction((tx) => saveComparisonInTransaction(tx, input, context))
+}
 
-    const translation = { title, slug, description, isManuallyEdited: true }
-    await tx.insert(comparisonTranslations).values({ comparisonId: saved.id, languageId, ...translation }).onConflictDoUpdate({
-      target: [comparisonTranslations.comparisonId, comparisonTranslations.languageId], set: translation,
-    })
-    if (removed.length) await tx.delete(comparisonContestants).where(and(
-      eq(comparisonContestants.comparisonId, saved.id), inArray(comparisonContestants.contestantId, removed),
+export async function saveComparisonInTransaction(tx: Transaction, input: ComparisonInput, context: Context) {
+  const { actorId, languageId, id } = context
+  const { contestantIds, title, slug, description, ...fields } = input
+  const [existing] = id ? await tx.select().from(comparisons).where(eq(comparisons.id, id)).for('update') : []
+  if (id && !existing) return null
+  if (existing?.closedProcessedAt && fields.votingStatus !== 'CLOSED') {
+    throw new ContentConflict('Voting is final once results and prizes have been assigned.')
+  }
+  const activeCategory = await tx.query.categories.findFirst({ where: eq(categories.id, fields.categoryId) })
+  const selected = await tx.query.contestants.findMany({ where: inArray(contestants.id, contestantIds) })
+  if (!activeCategory || selected.length !== contestantIds.length) throw new ContentConflict('Choose existing content.')
+  if (fields.status === 'PUBLISHED' && (activeCategory.status !== 'PUBLISHED'
+    || selected.some((contestant) => contestant.status !== 'PUBLISHED'))) {
+    throw new ContentConflict('Publish the category and each selected contestant first.')
+  }
+  const now = new Date()
+  const data = { ...fields, updatedAt: now, publishedAt: fields.status === 'PUBLISHED' ? (existing?.publishedAt ?? now) : null }
+  const [saved] = id ? await tx.update(comparisons).set(data).where(eq(comparisons.id, id)).returning()
+    : await tx.insert(comparisons).values({ ...data, createdBy: actorId }).returning()
+
+  const translation = { title, slug, description, isManuallyEdited: true }
+  await tx.insert(comparisonTranslations).values({ comparisonId: saved.id, languageId, ...translation }).onConflictDoUpdate({
+    target: [comparisonTranslations.comparisonId, comparisonTranslations.languageId], set: translation,
+  })
+  await writeMembership(tx, saved, contestantIds)
+  await audit(tx, actorId, 'comparisons', saved.id, id ? 'UPDATE' : 'CREATE')
+  return saved.id
+}
+
+async function writeMembership(tx: Transaction, match: typeof comparisons.$inferSelect, contestantIds: string[]) {
+  const old = await tx.query.comparisonContestants.findMany({
+    where: eq(comparisonContestants.comparisonId, match.id), orderBy: [asc(comparisonContestants.displayOrder)],
+  })
+  if (match.closedProcessedAt && (old.length !== contestantIds.length
+    || old.some((entrant, index) => entrant.contestantId !== contestantIds[index]))) {
+    throw new ContentConflict('The contestant list is final after closing.')
+  }
+  const removed = old.filter((entrant) => !contestantIds.includes(entrant.contestantId)).map((entrant) => entrant.contestantId)
+  if (removed.length) {
+    const [pastVote, pastBatch] = await Promise.all([
+      tx.query.votes.findFirst({ where: and(eq(votes.comparisonId, match.id), inArray(votes.contestantId, removed)) }),
+      tx.query.voteBatches.findFirst({ where: and(eq(voteBatches.comparisonId, match.id), inArray(voteBatches.contestantId, removed)) }),
+    ])
+    if (pastVote || pastBatch || (match.winnerContestantId && removed.includes(match.winnerContestantId))) {
+      throw new ContentConflict('Contestants with recorded votes or batches must stay on the matchup.')
+    }
+    await tx.delete(voteAggregates).where(and(
+      eq(voteAggregates.comparisonId, match.id), inArray(voteAggregates.contestantId, removed),
     ))
-    const entrants = contestantIds.map((contestantId, displayOrder) => ({ comparisonId: saved.id, contestantId, displayOrder }))
-    await tx.insert(comparisonContestants).values(entrants).onConflictDoUpdate({
-      target: [comparisonContestants.comparisonId, comparisonContestants.contestantId],
-      set: { displayOrder: sql`excluded.display_order` },
-    })
-    await tx.insert(voteAggregates).values(entrants).onConflictDoNothing()
-    await audit(tx, actorId, 'comparisons', saved.id, id ? 'UPDATE' : 'CREATE')
-    return saved.id
+    await tx.delete(comparisonContestants).where(and(
+      eq(comparisonContestants.comparisonId, match.id), inArray(comparisonContestants.contestantId, removed),
+    ))
+  }
+  const entrants = contestantIds.map((contestantId, displayOrder) => ({ comparisonId: match.id, contestantId, displayOrder }))
+  await tx.insert(comparisonContestants).values(entrants).onConflictDoUpdate({
+    target: [comparisonContestants.comparisonId, comparisonContestants.contestantId],
+    set: { displayOrder: sql`excluded.display_order` },
+  })
+  await tx.insert(voteAggregates).values(entrants).onConflictDoNothing()
+}
+
+export function replaceComparisonContestants(db: Database, id: string, contestantIds: string[], actorId: string) {
+  return db.transaction(async (tx) => {
+    const [match] = await tx.select().from(comparisons).where(eq(comparisons.id, id)).for('update')
+    if (!match) return false
+    const selected = await tx.select().from(contestants).where(inArray(contestants.id, contestantIds)).for('share')
+    if (selected.length !== contestantIds.length) throw new ContentConflict('Choose existing contestants.')
+    if (match.status === 'PUBLISHED' && selected.some(({ status }) => status !== 'PUBLISHED')) {
+      throw new ContentConflict('Publish each selected contestant first.')
+    }
+    await writeMembership(tx, match, contestantIds)
+    await tx.update(comparisons).set({ updatedAt: new Date() }).where(eq(comparisons.id, id))
+    await audit(tx, actorId, 'comparisons', id, 'UPDATE_CONTESTANTS')
+    return true
   })
 }
 

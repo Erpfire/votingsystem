@@ -7,7 +7,7 @@ import { createTestPoll, deleteTestPoll } from './fixtures'
 const { db, pool } = createDatabase()
 afterAll(() => pool.end())
 
-test('200 offline votes stay private until release, merge with online votes, and count only once', async () => {
+test.each([0, 30])('200 collected votes merge exactly once with 100 existing and %i concurrent votes', async (concurrentVotes) => {
   const poll = await createTestPoll()
   const online = () => castVote(db, { comparisonId: poll.id, contestantId: poll.contestantIds[0],
     stateCode: 'MH', visitorHash: randomUUID(), idempotencyKey: randomUUID() })
@@ -26,13 +26,13 @@ test('200 offline votes stay private until release, merge with online votes, and
       .toMatchObject({ status: 'early' })
     const after = new Date(input.endAt.getTime() + 1)
     const release = (event: typeof first.events[number]) => publishOfflineRelease(db, event.id, after)
-    await Promise.all([...first.events.map(release), ...first.events.map(release), ...Array.from({ length: 30 }, online)])
+    await Promise.all([...first.events.map(release), ...first.events.map(release), ...Array.from({ length: concurrentVotes }, online)])
     const totals = await readVoteResults(db, poll.id)
-    expect(totals).toMatchObject({ totalVotes: '330', states: expect.arrayContaining([
-      expect.objectContaining({ stateCode: 'MH', totalVotes: '130' }),
+    expect(totals).toMatchObject({ totalVotes: String(300 + concurrentVotes), states: expect.arrayContaining([
+      expect.objectContaining({ stateCode: 'MH', totalVotes: String(100 + concurrentVotes) }),
       expect.objectContaining({ stateCode: 'DL', totalVotes: '200' }),
     ]) })
-    expect(await db.query.votes.findMany({ where: eq(votes.comparisonId, poll.id) })).toHaveLength(130)
+    expect(await db.query.votes.findMany({ where: eq(votes.comparisonId, poll.id) })).toHaveLength(100 + concurrentVotes)
   } finally {
     await deleteTestPoll(poll.id)
   }

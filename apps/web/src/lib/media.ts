@@ -7,8 +7,10 @@ import sharp from 'sharp'
 import { ContentConflict } from '@voting/database'
 
 const maxSize = 5 * 1024 * 1024
+export const imageCollections = ['contestants', 'categories'] as const
+type ImageCollection = (typeof imageCollections)[number]
 export const imageObjectName = /^[a-f0-9-]{36}\.webp$/
-let storage: { client: S3Client; bucket: string; local: boolean } | undefined
+let storage: { client: S3Client; bucket: string; autoCreate: boolean } | undefined
 let ready: Promise<void> | undefined
 
 function getStorage() {
@@ -22,13 +24,13 @@ function getStorage() {
     credentials: accessKeyId && secretAccessKey ? { accessKeyId, secretAccessKey } : undefined,
     requestChecksumCalculation: 'WHEN_REQUIRED',
   })
-  storage = { client, bucket: process.env.S3_BUCKET || 'voting-desk-media', local }
+  storage = { client, bucket: process.env.S3_BUCKET || 'voting-desk-media', autoCreate: local || process.env.S3_CREATE_BUCKET === 'true' }
   return storage
 }
 
 async function ensureBucket() {
-  const { client, bucket, local } = getStorage()
-  if (!local) return
+  const { client, bucket, autoCreate } = getStorage()
+  if (!autoCreate) return
   ready ??= (async () => {
     try {
       await client.send(new HeadBucketCommand({ Bucket: bucket }))
@@ -50,17 +52,48 @@ async function ensureBucket() {
 export async function presignImage(contentType: string, size: number, actorId: string) {
   await ensureBucket()
   const { client, bucket } = getStorage()
-  const key = 'incoming/' + actorId + '/' + randomUUID()
+  const name = randomUUID()
+  const key = 'incoming/' + actorId + '/' + name
+  if (process.env.S3_PROXY_UPLOADS === 'true') {
+    return { key, url: '/api/v1/admin/uploads/content/' + name, contentType }
+  }
   const url = await getSignedUrl(client, new PutObjectCommand({
     Bucket: bucket, Key: key, ContentType: contentType, ContentLength: size,
   }), { expiresIn: 300, signableHeaders: new Set(['content-type', 'content-length']) })
   return { key, url, contentType }
 }
 
-export async function finalizeImage(key: string, actorId: string) {
+export async function uploadImage(request: Request, name: string, actorId: string, contentType: string, size: number) {
+  const image = request.body?.getReader()
+  if (!image) throw new ContentConflict('Choose a JPG, PNG, or WebP image up to 5 MB.')
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const chunk = await image.read()
+      if (chunk.done) break
+      total += chunk.value.byteLength
+      if (total > size || total > maxSize) {
+        await image.cancel()
+        throw new ContentConflict('The upload exceeds the declared file size.')
+      }
+      chunks.push(chunk.value)
+    }
+  } finally {
+    image.releaseLock()
+  }
+  if (total !== size) throw new ContentConflict('The uploaded image is incomplete.')
+  await ensureBucket()
+  const { client, bucket } = getStorage()
+  await client.send(new PutObjectCommand({
+    Bucket: bucket, Key: 'incoming/' + actorId + '/' + name, Body: Buffer.concat(chunks), ContentType: contentType,
+  }))
+}
+
+export async function finalizeImage(key: string, actorId: string, collection: ImageCollection) {
   if (!key.startsWith('incoming/' + actorId + '/')) throw new ContentConflict('Choose a new image to upload.')
   const { client, bucket } = getStorage()
-  const publicKey = key.replace('incoming/' + actorId + '/', 'contestants/') + '.webp'
+  const publicKey = key.replace('incoming/' + actorId + '/', collection + '/') + '.webp'
   try {
     const image = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
     if (!image.Body || !image.ContentLength || image.ContentLength > maxSize) {
@@ -94,7 +127,7 @@ export async function finalizeImage(key: string, actorId: string) {
   return publicKey
 }
 
-export function readImage(key: string) {
+export function readImage(collection: ImageCollection, key: string) {
   const { client, bucket } = getStorage()
-  return client.send(new GetObjectCommand({ Bucket: bucket, Key: 'contestants/' + key }))
+  return client.send(new GetObjectCommand({ Bucket: bucket, Key: collection + '/' + key }))
 }

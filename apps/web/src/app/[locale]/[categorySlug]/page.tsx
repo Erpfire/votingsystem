@@ -36,6 +36,7 @@ export default async function Category(props: Props) {
     <LanguageLinks links={alternatives} locale={locale.code} />
     <nav aria-label={copy.breadcrumbs} className="breadcrumbs"><Link href={homePath(locale.code)}>{copy.matchups}</Link></nav>
     <header className="match-head"><h1>{category.name}</h1>{category.description && <p>{category.description}</p>}</header>
+    {category.imageUrl && <img className="category-image" src={category.imageUrl} alt="" width={900} height={360} />}
     <MatchupList matches={matches} locale={locale.code} />
   </section>
 }

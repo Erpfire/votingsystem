@@ -6,6 +6,7 @@ import { categoryInput, comparisonInput, contestantInput } from '@voting/validat
 import { z } from 'zod'
 import { getCurrentAccount } from './auth'
 import { getDatabase, getDefaultLocale } from './database'
+import { invalidatePublicCatalog } from './public-cache'
 import { scheduleMatchupClose } from './close-schedule'
 import { finalizeImage } from './media'
 
@@ -34,7 +35,13 @@ export async function persistContent(kind: ContentKind, input: unknown, actorId:
   const db = getDatabase()
   const context = { languageId: language.id, actorId, id }
   switch (kind) {
-    case 'categories': return saveCategory(db, parse(categoryInput, input), context)
+    case 'categories': {
+      const data = parse(categoryInput, input)
+      const imageKey = data.uploadKey ? await finalizeImage(data.uploadKey, actorId, kind) : undefined
+      const id = await saveCategory(db, data, context, imageKey)
+      if (id) await invalidatePublicCatalog()
+      return id
+    }
     case 'comparisons': {
       const data = parse(comparisonInput, input)
       const saved = await saveComparison(db, data, context)
@@ -43,14 +50,16 @@ export async function persistContent(kind: ContentKind, input: unknown, actorId:
     }
     case 'contestants': {
       const data = parse(contestantInput, input)
-      const imageKey = data.uploadKey ? await finalizeImage(data.uploadKey, actorId) : undefined
+      const imageKey = data.uploadKey ? await finalizeImage(data.uploadKey, actorId, kind) : undefined
       return saveContestant(db, data, context, imageKey)
     }
   }
 }
 
-export function removeContent(kind: ContentKind, id: string, actorId: string) {
-  return archiveContent(getDatabase(), kind, id, actorId)
+export async function removeContent(kind: ContentKind, id: string, actorId: string) {
+  const archived = await archiveContent(getDatabase(), kind, id, actorId)
+  if (archived && kind === 'categories') await invalidatePublicCatalog()
+  return archived
 }
 
 export function contentError(error: unknown) {

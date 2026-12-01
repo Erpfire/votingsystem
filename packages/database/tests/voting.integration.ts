@@ -15,14 +15,18 @@ describe('authoritative online voting', () => {
   it('adds one statewide vote and one outbox event, and replays an identical request', async () => {
     const poll = await createTestPoll()
     try {
+      await Promise.all(Array.from({ length: 100 }, () => castVote(db, fixture(poll))))
       const input = fixture(poll)
       const [a, b] = await Promise.all([castVote(db, input), castVote(db, input)])
       expect([a.created, b.created].sort()).toEqual([false, true])
-      expect(b.results).toMatchObject({ totalVotes: '1', states: [{ stateCode: 'MH', totalVotes: '1' }] })
+      expect(b.results).toMatchObject({ totalVotes: '101', states: [{ stateCode: 'MH', totalVotes: '101' }] })
       await expect(castVote(db, { ...input, stateCode: 'DL' })).rejects.toMatchObject({ code: 'REQUEST_CONFLICT' })
       await expect(castVote(db, { ...input, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: 'ALREADY_VOTED' })
       const events = await db.query.outboxEvents.findMany({ where: eq(outboxEvents.comparisonId, poll.id) })
-      expect(events).toMatchObject([{ eventType: 'VOTE_TOTAL_UPDATED', payload: { comparisonId: poll.id, totalVotes: '1', states: b.results.states } }])
+      expect(events).toHaveLength(101)
+      expect(events).toContainEqual(expect.objectContaining({ eventType: 'VOTE_TOTAL_UPDATED', payload: expect.objectContaining({
+        comparisonId: poll.id, totalVotes: '101', states: b.results.states,
+      }) }))
     } finally {
       await deleteTestPoll(poll.id)
     }

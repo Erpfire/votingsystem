@@ -8,3 +8,4 @@ onlyBuiltDependencies:
 overrides:
   "next-auth>nodemailer": "-"
   "@auth/core>nodemailer": "-"
+  "ws@>=8.0.0 <8.23.0": 8.23.0

@@ -33,7 +33,7 @@ function categoryText(db: Database, ids: string[]) {
 export function publicCategories(db: Database, locale: LanguagePriority) {
   const text = categoryText(db, languageList(locale))
   return db.select({ id: categories.id, languageId: text.languageId, slug: text.slug, name: text.name,
-    description: text.description, seoTitle: text.seoTitle, seoDescription: text.seoDescription,
+    description: text.description, seoTitle: text.seoTitle, seoDescription: text.seoDescription, imageUrl: categories.imageUrl,
   }).from(categories).innerJoinLateral(text, sql`true`)
     .where(eq(categories.status, 'PUBLISHED')).orderBy(asc(categories.sortOrder), asc(text.name))
 }

@@ -2,6 +2,7 @@ import { publicComments, publicComparisons } from '@voting/database'
 import { notFound } from 'next/navigation'
 import { categoryPath, deskCopy, homePath, matchupPath } from '@voting/i18n'
 import { MatchupDetail } from '@/components/public-content'
+import { TrackView } from '@/components/track-view'
 import { Discussion } from '@/components/discussion'
 import { getCurrentAccount } from '@/lib/auth'
 import { getDatabase } from '@/lib/database'
@@ -47,6 +48,7 @@ export default async function Matchup(props: Props) {
     })),
   }
   return <>
+    <TrackView comparisonId={match.id} locale={locale.code} />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
     <MatchupDetail match={match} locale={locale.code}
       pollBoard={<VotingDeskPoll match={match} locale={locale.code} details friendPick={friendPick} />}

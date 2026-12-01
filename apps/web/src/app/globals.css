@@ -195,3 +195,7 @@ input:not([type="checkbox"], [type="radio"]), textarea, select { max-inline-size
 .profile-layout .checkbox { display: flex; align-items: center; gap: .5rem; }
 .profile-records h2 { margin-block-end: .6rem; }
 @media (max-width: 740px) { .profile-layout { grid-template-columns: 1fr; } }
+
+.analytics-value { color: var(--green); font: 700 2.4rem var(--heading); }
+
+.category-image { width: 100%; max-height: 22rem; object-fit: cover; border-radius: var(--radius); margin-block-end: 1.5rem; }

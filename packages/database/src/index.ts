@@ -33,3 +33,5 @@ export * from './notification-email'
 
 export * from './community'
 export * from './profile'
+
+export * from './analytics'

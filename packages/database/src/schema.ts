@@ -85,6 +85,8 @@ export const languages = pgTable('languages', {
 export const categories = pgTable('categories', {
   id: id(),
   parentId: uuid('parent_id').references((): AnyPgColumn => categories.id),
+  imageKey: text('image_key'),
+  imageUrl: text('image_url'),
   status: publishStatus('status').default('DRAFT').notNull(),
   sortOrder: integer('sort_order').default(0).notNull(),
   createdAt: createdAt(),

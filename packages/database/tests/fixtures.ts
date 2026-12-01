@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
 import {
-  adminAuditLogs, comparisons, comparisonContestants, comparisonTranslations, contestants, contestantTranslations,
+  adminAuditLogs, comparisons, comparisonContestants, comparisonTranslations, comparisonPageViews, contestants, contestantTranslations,
   outboxEvents, castVote, comments, matchupPrizeWinners, stateVoteAggregates, voteAggregates, votes, voteBatches, reconciliationAlerts, defaultLocale, featuredComparison, saveComparison,
   createDatabase, emailVerificationTokens, findAccountByEmail, hashPassword,
   issueVerificationToken, users,
@@ -112,6 +112,7 @@ export async function deleteTestPoll(id: string) {
       await tx.delete(stateVoteAggregates).where(eq(stateVoteAggregates.comparisonId, id))
       await tx.delete(votes).where(eq(votes.comparisonId, id))
       await tx.delete(voteAggregates).where(eq(voteAggregates.comparisonId, id))
+      await tx.delete(comparisonPageViews).where(eq(comparisonPageViews.comparisonId, id))
       await tx.delete(comparisonContestants).where(eq(comparisonContestants.comparisonId, id))
       await tx.delete(comparisonTranslations).where(eq(comparisonTranslations.comparisonId, id))
       await tx.delete(adminAuditLogs).where(eq(adminAuditLogs.entityId, id))
