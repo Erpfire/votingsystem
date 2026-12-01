@@ -3,6 +3,8 @@ import { z } from 'zod'
 export const publishState = z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
 export const contentSlug = z.string().trim().toLowerCase().min(1).max(140)
   .regex(/^[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*$/u, 'Use words or numbers joined by hyphens.')
+export const categorySlug = contentSlug.refine((value) => !['build', 'picks', 'results'].includes(value),
+  'Choose a slug other than build, picks, or results.')
 const label = z.string().trim().min(1).max(180)
 const body = z.string().trim().min(1).max(10_000)
 const blankableBody = z.string().trim().max(10_000)
@@ -15,7 +17,7 @@ const common = { status: publishState,
 }
 
 export const categoryInput = z.object({
-  ...common, name: label, slug: contentSlug, description: blankableBody,
+  ...common, name: label, slug: categorySlug, description: blankableBody,
   parentId: z.uuid().nullable().default(null), sortOrder: z.number().int().min(0).default(0),
 })
 

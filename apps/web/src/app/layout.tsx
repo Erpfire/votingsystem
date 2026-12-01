@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { getCurrentAccount } from '@/lib/auth'
-import { deskCopy, homePath } from '@voting/i18n'
+import { builderCopy, deskCopy, homePath } from '@voting/i18n'
 import { currentLocale } from '@/lib/localization'
 import '@fontsource/dm-sans/400.css'
 import '@fontsource/dm-sans/600.css'
@@ -34,6 +34,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </Link>
             <div className="masthead-links">
               <Link href={homePath(code) + "/results"} className="nav-link results-link">{copy.overview}</Link>
+              <Link href={homePath(code) + "/build"} className="nav-link">{builderCopy(code).title}</Link>
               <Link href={homePath(code) + "#browse-polls"} className="nav-link">{copy.matchups}</Link>
               <Link href={account ? '/account' : '/sign-in'} className="button">{account ? copy.account : copy.signIn}</Link>
             </div>

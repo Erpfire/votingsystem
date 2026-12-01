@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
 import {
-  adminAuditLogs, comparisons, comparisonContestants, comparisonTranslations, comparisonPageViews, contestants, contestantTranslations,
+  adminAuditLogs, comparisons, comparisonContestants, comparisonTranslations, comparisonPageViews, matchupSuggestions, contestants, contestantTranslations,
   outboxEvents, castVote, comments, matchupPrizeWinners, stateVoteAggregates, voteAggregates, votes, voteBatches, reconciliationAlerts, defaultLocale, featuredComparison, saveComparison,
   createDatabase, emailVerificationTokens, findAccountByEmail, hashPassword,
   issueVerificationToken, users,
@@ -129,6 +129,21 @@ export async function seedVerifiedVoteForTest(email: string, comparisonId: strin
     const voter = await findAccountByEmail(db, email)
     if (!voter) throw new Error('Seed the voter first.')
     await castVote(db, { userId: voter.id, comparisonId, contestantId, stateCode: 'MH', idempotencyKey: randomUUID() })
+  } finally {
+    await pool.end()
+  }
+}
+
+export async function removeTestSuggestions(email: string) {
+  const { db, pool } = createDatabase()
+  try {
+    await db.transaction(async (tx) => {
+      const account = await findAccountByEmail(tx, email)
+      if (!account) return
+      const removed = await tx.delete(matchupSuggestions).where(eq(matchupSuggestions.userId, account.id))
+        .returning({ id: matchupSuggestions.id })
+      if (removed.length) await tx.delete(adminAuditLogs).where(inArray(adminAuditLogs.entityId, removed.map(({ id }) => id)))
+    })
   } finally {
     await pool.end()
   }

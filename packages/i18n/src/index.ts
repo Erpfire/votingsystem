@@ -56,3 +56,48 @@ export const homePath = (locale: string) => '/' + segment(locale)
 export const categoryPath = (locale: string, category: string) => homePath(locale) + '/' + segment(category)
 export const matchupPath = (locale: string, category: string, matchup: string) =>
   categoryPath(locale, category) + '/' + segment(matchup)
+
+const builderEnglish = {
+  title: 'Build a matchup', intro: 'Pick any two contestants. If their matchup already exists, go straight to the poll. New ideas go to the desk for approval.',
+  first: 'First contestant', second: 'Second contestant', choose: 'Select', random: 'Random pair',
+  existing: 'Open existing poll', category: 'Category', chooseCategory: 'Choose a category', description: 'Why compare them? (optional)',
+  submit: 'Submit for review', signIn: 'Sign in to suggest this matchup', queued: 'Your matchup is awaiting review.',
+  failed: 'Could not submit the matchup. Try again.', yours: 'Your suggestions',
+  statuses: { PENDING: 'Awaiting review', APPROVED: 'Approved', REJECTED: 'Declined' },
+  suggestion: 'Suggested by', unavailable: 'Unavailable contestant',
+  roster: 'Contestant roster', all: 'All', emptyRoster: 'No contestants in this category.',
+}
+
+const builderHindi: typeof builderEnglish = {
+  title: 'मुकाबला बनाएँ', intro: 'कोई भी दो उम्मीदवार चुनें। मौजूदा मुकाबले पर सीधे जाएँ। नए सुझाव डेस्क की मंज़ूरी के बाद प्रकाशित होंगे।',
+  first: 'पहला उम्मीदवार', second: 'दूसरा उम्मीदवार', choose: 'चुनें', random: 'यादृच्छिक जोड़ी',
+  existing: 'मौजूदा मतदान खोलें', category: 'श्रेणी', chooseCategory: 'श्रेणी चुनें', description: 'इनकी तुलना क्यों करें? (वैकल्पिक)',
+  submit: 'समीक्षा के लिए भेजें', signIn: 'सुझाव देने के लिए साइन इन करें', queued: 'आपका मुकाबला समीक्षा की प्रतीक्षा में है।',
+  failed: 'मुकाबला भेजा नहीं जा सका। फिर से कोशिश करें।', yours: 'आपके सुझाव',
+  statuses: { PENDING: 'समीक्षा की प्रतीक्षा में', APPROVED: 'मंज़ूर', REJECTED: 'अस्वीकृत' },
+  suggestion: 'सुझाव देने वाले', unavailable: 'उम्मीदवार उपलब्ध नहीं है',
+  roster: 'उम्मीदवार सूची', all: 'सभी', emptyRoster: 'इस श्रेणी में कोई उम्मीदवार नहीं है।',
+}
+
+export const builderCopy = (code: string) => code.toLowerCase().split('-')[0] === 'hi' ? builderHindi : builderEnglish
+export type BuilderCopy = ReturnType<typeof builderCopy>
+
+const dailyEnglish = {
+  progress: '{count} of {total} voted', picks: 'My picks', voted: 'Voted', complete: 'You finished today’s lineup',
+  invite: 'Send today’s matchups to a friend or vote in more polls.', challenge: 'Challenge a friend', keepVoting: 'Keep voting',
+  remind: 'Set an email reminder', next: 'Next in today’s lineup', back: 'Back to today’s lineup',
+  history: 'Your voting history', empty: 'Vote in a matchup to start your history.',
+  accuracy: 'Prediction accuracy', correct: 'Correct', incorrect: 'Incorrect', pending: 'Pending',
+  settled: 'correct picks out of', decided: 'finished picks', vote: 'Your pick', awaiting: 'Accuracy will appear after a poll you voted in closes.',
+}
+
+const dailyHindi: typeof dailyEnglish = {
+  progress: '{total} में से {count} में मतदान किया', picks: 'मेरी पसंद', voted: 'मत दिया', complete: 'आज के सभी मुकाबलों में मतदान हो गया',
+  invite: 'आज के मुकाबले किसी दोस्त को भेजें या अन्य मतदान देखें।', challenge: 'दोस्त को चुनौती दें', keepVoting: 'और मतदान करें',
+  remind: 'ईमेल रिमाइंडर लगाएँ', next: 'आज का अगला मुकाबला', back: 'आज के मुकाबलों पर लौटें',
+  history: 'आपके मतदान का इतिहास', empty: 'इतिहास शुरू करने के लिए किसी मुकाबले में मत दें।',
+  accuracy: 'अनुमान की सटीकता', correct: 'सही', incorrect: 'गलत', pending: 'लंबित',
+  settled: 'सही अनुमान, कुल', decided: 'समाप्त मुकाबले', vote: 'आपकी पसंद', awaiting: 'जिस मुकाबले में आपने मतदान किया है उसके बंद होने के बाद सटीकता दिखेगी।',
+}
+
+export const dailyCopy = (code: string) => code.toLowerCase().split('-')[0] === 'hi' ? dailyHindi : dailyEnglish

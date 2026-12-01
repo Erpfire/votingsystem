@@ -197,3 +197,18 @@ On subsequent deployments, run `git pull --ff-only` followed by the same
 Compose command. Back up the PostgreSQL and MinIO volumes before updates.
 The production health endpoints are `/api/healthz` on the web app and
 `/healthz` on the websocket host.
+
+## Build a matchup and follow the daily lineup
+
+Open **Build a matchup** to choose two published contestants or generate a
+random pair. The builder opens a matching published poll in either selection
+order. Verified voters can propose new pairs and follow the review status on
+the builder page. **Admin → Matchup suggestions** approves or declines requests.
+An approval publishes a 30-day guest-CAPTCHA poll with prizes disabled and shows
+the submitter’s public handle. Set a different deadline or prize policy in the
+matchup editor when needed.
+
+The daily lineup rotates among open matchups using the Kolkata calendar date.
+Visitors can keep track of their picks on the same browser. Registered voters
+can also track their account picks across devices. Prediction accuracy uses
+final results, and the daily reminder is sent by email after opt-in.

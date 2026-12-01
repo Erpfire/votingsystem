@@ -352,3 +352,28 @@ export const notificationEmails = pgTable('notification_emails', {
 }, (table) => [
   index('notification_emails_unsent_idx').on(table.createdAt).where(sql`${table.sentAt} IS NULL`),
 ])
+
+export const suggestionStatus = pgEnum('suggestion_status', ['PENDING', 'APPROVED', 'REJECTED'])
+export const matchupSuggestions = pgTable('matchup_suggestions', {
+  id: id(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  submittedBy: text('submitted_by').notNull(),
+  categoryId: uuid('category_id').notNull().references(() => categories.id),
+  firstId: uuid('first_id').notNull().references(() => contestants.id),
+  secondId: uuid('second_id').notNull().references(() => contestants.id),
+  description: text('description').notNull(),
+  status: suggestionStatus('status').default('PENDING').notNull(),
+  reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: instant('reviewed_at'),
+  comparisonId: uuid('comparison_id').references(() => comparisons.id, { onDelete: 'set null' }),
+  publishedFromSuggestion: boolean('published_from_suggestion').default(false).notNull(),
+  createdAt: createdAt(),
+}, (table) => [
+  check('matchup_suggestions_ordered_pair', sql`${table.firstId} < ${table.secondId}`),
+  index('matchup_suggestions_status_idx').on(table.status, table.createdAt),
+  index('matchup_suggestions_user_idx').on(table.userId, table.createdAt),
+  uniqueIndex('matchup_suggestions_pending_pair_idx').on(table.userId, table.firstId, table.secondId)
+    .where(sql`${table.status} = 'PENDING'`),
+  uniqueIndex('matchup_suggestions_attribution_idx').on(table.comparisonId)
+    .where(sql`${table.publishedFromSuggestion} = true`),
+])

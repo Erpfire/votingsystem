@@ -6,6 +6,7 @@ import {
   voteAggregates, findAccountByEmail,
 } from './index'
 import { indianStateData, initialLanguages } from './reference-data'
+import { seedSampleMatchups } from './seed-matchups'
 
 const { BOOTSTRAP_ADMIN_EMAIL: email, BOOTSTRAP_ADMIN_PASSWORD: password, BOOTSTRAP_ADMIN_NAME: name } =
   seedEnv.parse(process.env)
@@ -13,6 +14,7 @@ const { db, pool } = createDatabase()
 
 const politics = 'c141a52b-c673-426b-a539-c12c42541eaf'
 const technology = '5f2bb1bd-038a-416f-b73a-0031af6e6ae1'
+const civic = '9aedb7ff-ff89-4f16-94c7-eef81dd1c1f5'
 const launch = '9654d7ed-8cb7-446d-b43b-d6d17dc989cb'
 
 const candidates = [
@@ -71,6 +73,7 @@ try {
     await tx.insert(categories).values([
       { id: politics, status: 'PUBLISHED', sortOrder: 0 },
       { id: technology, status: 'PUBLISHED', sortOrder: 1 },
+      { id: civic, status: 'PUBLISHED', sortOrder: 2 },
     ]).onConflictDoNothing()
 
     await tx.insert(contestants).values(candidates.map(({ id, imageUrl, accentColor }) => ({
@@ -99,6 +102,7 @@ try {
       en: {
         politics: 'Politics',
         technology: 'Technology',
+        civic: 'Civic life',
         title: 'Narendra Modi vs Rahul Gandhi',
         description: 'A community comparison featuring two figures in Indian politics.',
         introduction: 'Indian political figure',
@@ -106,6 +110,7 @@ try {
       hi: {
         politics: 'राजनीति',
         technology: 'प्रौद्योगिकी',
+        civic: 'नागरिक जीवन',
         title: 'नरेंद्र मोदी बनाम राहुल गांधी',
         description: 'भारतीय राजनीति की दो हस्तियों पर एक सामुदायिक तुलना।',
         introduction: 'भारतीय राजनीतिक हस्ती',
@@ -119,6 +124,7 @@ try {
       await tx.insert(categoryTranslations).values([
         { categoryId: politics, languageId: language.id, name: localized.politics, slug: 'politics' },
         { categoryId: technology, languageId: language.id, name: localized.technology, slug: 'technology' },
+        { categoryId: civic, languageId: language.id, name: localized.civic, slug: 'civic-life' },
       ]).onConflictDoNothing()
       await tx.insert(comparisonTranslations).values({
         comparisonId: launch,
@@ -146,6 +152,7 @@ try {
     await tx.insert(voteAggregates).values(candidates.map(({ id }) => ({
       comparisonId: launch, contestantId: id,
     }))).onConflictDoNothing()
+    await seedSampleMatchups(tx, { civic, technology }, admin.id)
   })
   console.log('Reference data and bootstrap administrator are ready')
 } finally {

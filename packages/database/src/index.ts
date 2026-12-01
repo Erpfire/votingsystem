@@ -35,3 +35,4 @@ export * from './community'
 export * from './profile'
 
 export * from './analytics'
+export * from './suggestions'

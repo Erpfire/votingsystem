@@ -57,3 +57,5 @@ export * from './voting'
 export * from './batches'
 
 export * from './community'
+
+export * from './suggestions'

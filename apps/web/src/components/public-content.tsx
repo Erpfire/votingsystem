@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { pollIsOpen, type PublicComparison } from '@voting/database'
-import { categoryPath, deskCopy, homePath, matchupPath } from '@voting/i18n'
+import { type PublicComparison } from '@voting/database'
+import { builderCopy, categoryPath, deskCopy, homePath, matchupPath } from '@voting/i18n'
 import type { ReactNode } from 'react'
 import { PollBoard } from './poll-board'
 import { PollCountdown } from './poll-countdown'
@@ -11,18 +11,10 @@ type Category = PublicComparison['category']
 const matchupHref = (locale: string, match: PublicComparison) => matchupPath(locale, match.category.slug, match.slug)
 const editorialImage = '/editorial/india-election-desk.webp'
 
-export function HomeContent({ featured, matches, categories, locale, search, languageLinks, pollBoard }: {
-  featured: PublicComparison | null; matches: PublicComparison[]; categories: Category[]; locale: string; search?: string; languageLinks?: ReactNode; pollBoard?: ReactNode
+export function HomeContent({ featured, matches, categories, locale, search, languageLinks, pollBoard, dailySection }: {
+  featured: PublicComparison | null; matches: PublicComparison[]; categories: Category[]; locale: string; search?: string; languageLinks?: ReactNode; pollBoard?: ReactNode; dailySection?: ReactNode
 }) {
   const copy = deskCopy(locale)
-  const today = new Date()
-  const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(today).map(({ type, value }) => [type, Number(value)]))
-  const dayNumber = Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day) / 86_400_000
-  const dailyOpen = matches.filter((match) => pollIsOpen(match, today) && match.id !== featured?.id)
-  const start = dailyOpen.length ? dayNumber % dailyOpen.length : 0
-  const daily = [...dailyOpen.slice(start), ...dailyOpen.slice(0, start)].slice(0, 3)
   return (
     <>
       {languageLinks}
@@ -48,10 +40,7 @@ export function HomeContent({ featured, matches, categories, locale, search, lan
           {pollBoard ?? <PollBoard match={featured} locale={locale} copy={copy} />}
         </section>
       )}
-      {!search && daily.length > 0 && <section className="catalog" aria-labelledby="today-polls">
-        <div className="section-top"><h2 id="today-polls">{copy.today}</h2></div>
-        <MatchupList matches={daily} locale={locale} />
-      </section>}
+      {dailySection}
       <section className="catalog" aria-labelledby="browse-polls">
         <div className="section-top">
           <div><p className="section-label"><span /> {copy.explore}</p><h2 id="browse-polls">{copy.browse}</h2></div>
@@ -62,6 +51,7 @@ export function HomeContent({ featured, matches, categories, locale, search, lan
           </form>
         </div>
         <nav className="category-links" aria-label={copy.categories}>
+          <Link href={homePath(locale) + '/build'}>{builderCopy(locale).title}</Link>
           {categories.map((category) => <Link key={category.id} href={categoryPath(locale, category.slug)}>{category.name}</Link>)}
         </nav>
         <MatchupList matches={matches} locale={locale} />
@@ -83,8 +73,8 @@ export function MatchupList({ matches, locale }: { matches: PublicComparison[]; 
   </ul>
 }
 
-export function MatchupDetail({ match, locale, languageLinks, pollBoard, related, discussion }: {
-  match: PublicComparison; locale: string; languageLinks?: ReactNode; pollBoard?: ReactNode; related?: PublicComparison[]; discussion?: ReactNode
+export function MatchupDetail({ match, locale, languageLinks, pollBoard, related, discussion, submittedBy, dailyLink }: {
+  match: PublicComparison; locale: string; languageLinks?: ReactNode; pollBoard?: ReactNode; related?: PublicComparison[]; discussion?: ReactNode; submittedBy?: string; dailyLink?: ReactNode
 }) {
   const copy = deskCopy(locale)
   return (
@@ -98,6 +88,7 @@ export function MatchupDetail({ match, locale, languageLinks, pollBoard, related
         <p className="section-label"><span /> {copy.poll}</p>
         <h1>{match.title}</h1>
         <p>{match.description}</p>
+        {submittedBy && <p className="suggested-by">{builderCopy(locale).suggestion} <strong>@{submittedBy}</strong></p>}
         <p className="closing-meta">{copy.scheduledClose} <time dateTime={match.votingEndsAt.toISOString()}>
           {new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(match.votingEndsAt)} IST
         </time></p>
@@ -105,7 +96,7 @@ export function MatchupDetail({ match, locale, languageLinks, pollBoard, related
           label={copy.closeCountdown} dayLabel={copy.daysLeft} locale={locale} />}
       </header>
       {pollBoard ?? <PollBoard match={match} locale={locale} copy={copy} />}
-      <ShareMatchup title={match.title} label={copy.share} copied={copy.copied} />
+      <div className="builder-actions"><ShareMatchup title={match.title} label={copy.share} copied={copy.copied} />{dailyLink}</div>
       <section className="candidate-context" aria-labelledby="compare-candidates">
         <div className="context-heading">
           <h2 id="compare-candidates">{copy.compare}</h2>

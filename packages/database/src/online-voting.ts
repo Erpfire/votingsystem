@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { ProfileUpdate, VoteRequest } from '@voting/validation'
 import type { Database } from './index'
 import {
@@ -209,4 +209,10 @@ export async function visitorVote(db: Reader, matchId: string, actor: Actor) {
     orderBy: desc(votes.createdAt),
   })
   return vote ?? null
+}
+
+export async function votedMatchups(db: Database, comparisonIds: string[], actor: Actor) {
+  if ((!actor.userId && !actor.visitorHash) || !comparisonIds.length) return []
+  return db.selectDistinct({ comparisonId: votes.comparisonId }).from(votes)
+    .where(and(inArray(votes.comparisonId, comparisonIds), voteIdentity(actor)))
 }

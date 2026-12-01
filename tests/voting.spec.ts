@@ -27,6 +27,11 @@ test('a visitor selects a state, completes the local voter check, and sees resul
     await expect(page.getByText('Friend’s pick', { exact: true })).toBeVisible()
     await expect(page.getByText('Your pick', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Vote for Rahul Gandhi' })).toHaveCount(0)
+    await page.goto('/en/picks')
+    await expect(page.getByRole('heading', { name: 'My picks' })).toBeVisible()
+    const choice = page.locator('li').filter({ hasText: 'Voting test matchup' })
+    await expect(choice).toContainText('Narendra Modi')
+    await expect(choice).toContainText('Pending')
   } finally {
     await deleteTestPoll(poll.id)
   }

@@ -29,6 +29,7 @@ export default async function Admin() {
           <Link className="button" href="/admin/reconciliation">Vote reconciliation</Link>
           <Link className="button" href="/admin/prizes">Prize payouts</Link>
           <Link className="button" href="/admin/analytics">Desk analytics</Link>
+          <Link className="button" href="/admin/suggestions">Matchup suggestions</Link>
         </>}
       </nav>
       <p className="account-note"><Link href="/account">Your account</Link></p>
