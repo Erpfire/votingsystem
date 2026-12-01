@@ -6,6 +6,7 @@ import { categoryInput, comparisonInput, contestantInput } from '@voting/validat
 import { z } from 'zod'
 import { getCurrentAccount } from './auth'
 import { getDatabase, getDefaultLocale } from './database'
+import { scheduleMatchupClose } from './close-schedule'
 import { finalizeImage } from './media'
 
 export const kindInput = z.enum(['categories', 'contestants', 'comparisons'])
@@ -34,7 +35,12 @@ export async function persistContent(kind: ContentKind, input: unknown, actorId:
   const context = { languageId: language.id, actorId, id }
   switch (kind) {
     case 'categories': return saveCategory(db, parse(categoryInput, input), context)
-    case 'comparisons': return saveComparison(db, parse(comparisonInput, input), context)
+    case 'comparisons': {
+      const data = parse(comparisonInput, input)
+      const saved = await saveComparison(db, data, context)
+      if (saved && data.status === 'PUBLISHED') await scheduleMatchupClose(saved, data.votingEndsAt)
+      return saved
+    }
     case 'contestants': {
       const data = parse(contestantInput, input)
       const imageKey = data.uploadKey ? await finalizeImage(data.uploadKey, actorId) : undefined

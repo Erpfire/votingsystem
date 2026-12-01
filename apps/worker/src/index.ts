@@ -1,4 +1,5 @@
 import { Worker } from 'bullmq'
+import { startMatchupWorker } from './matchup-worker'
 import { startBatchRecovery } from './batch-recovery'
 import { startReleaseWorker } from './release-worker'
 import nodemailer from 'nodemailer'
@@ -46,10 +47,11 @@ worker.on('failed', (job) => console.error('Account verification job failed', jo
 const releaseWorker = startReleaseWorker(db, env.REDIS_URL)
 await Promise.all([worker.waitUntilReady(), releaseWorker.waitUntilReady()])
 const stopRecovery = startBatchRecovery(db, env.REDIS_URL)
+const stopMatchups = startMatchupWorker(db, env.REDIS_URL, env.AUTH_URL, (message) => mail.sendMail({ from: env.SMTP_FROM, ...message }))
 console.log('Account verification worker ready')
 
 async function stop() {
-  await Promise.all([worker.close(), releaseWorker.close(), stopRecovery()])
+  await Promise.all([worker.close(), releaseWorker.close(), stopRecovery(), stopMatchups()])
   mail.close()
   await pool.end()
 }

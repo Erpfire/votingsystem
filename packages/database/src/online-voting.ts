@@ -64,8 +64,12 @@ export async function readVoteResults(db: Reader, id: string) {
   const revision = await db.query.outboxEvents.findFirst({
       columns: { id: true }, where: eq(outboxEvents.comparisonId, id), orderBy: desc(outboxEvents.id),
   })
+  const match = await db.query.comparisons.findFirst({
+    columns: { votingStatus: true }, where: eq(comparisons.id, id),
+  })
   return {
     comparisonId: id,
+    votingStatus: match?.votingStatus,
     revision: revision?.id.toString() ?? '0',
     totalVotes: candidates.reduce((total, row) => total + (row.totalVotes ?? 0n), 0n).toString(),
     contestants: candidates.map(({ contestantId, totalVotes }) => ({ contestantId, totalVotes: (totalVotes ?? 0n).toString() })),
@@ -185,7 +189,7 @@ export function castVote(db: Database, input: VoteInput) {
 
 export async function voteProfile(db: Database, userId: string) {
   return db.query.users.findFirst({
-    columns: { defaultStateCode: true, emailOptIn: true },
+    columns: { defaultStateCode: true, emailOptIn: true, dailyReminderOptIn: true },
     where: and(eq(users.id, userId), eq(users.status, 'ACTIVE')),
   })
 }
@@ -194,7 +198,7 @@ export async function updateVoteProfile(db: Database, userId: string, input: Pro
   if (input.defaultStateCode && !await selectableState(db, input.defaultStateCode)) throw new VotingError('INVALID_STATE')
   const [user] = await db.update(users).set({ ...input, updatedAt: new Date() })
     .where(and(eq(users.id, userId), eq(users.status, 'ACTIVE')))
-    .returning({ defaultStateCode: users.defaultStateCode, emailOptIn: users.emailOptIn })
+    .returning({ defaultStateCode: users.defaultStateCode, emailOptIn: users.emailOptIn, dailyReminderOptIn: users.dailyReminderOptIn })
   return user
 }
 

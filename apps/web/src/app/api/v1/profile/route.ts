@@ -1,15 +1,15 @@
-import { updateVoteProfile, voteProfile } from '@voting/database'
+import { updateVoteProfile, voterDashboard } from '@voting/database'
 import { profileUpdate } from '@voting/validation'
 import { sameOrigin } from '@/lib/request-origin'
 import { getCurrentAccount } from '@/lib/auth'
-import { getDatabase } from '@/lib/database'
+import { getDatabase, getDefaultLocale } from '@/lib/database'
 import { votingError } from '@/lib/public-votes'
 
 export async function GET() {
   const account = await getCurrentAccount()
   if (!account) return Response.json({ error: 'Sign in to see your profile.' }, { status: 401 })
-  const profile = await voteProfile(getDatabase(), account.id)
-  if (!profile) return Response.json({ error: 'Account not found.' }, { status: 404 })
+  const locale = await getDefaultLocale()
+  const profile = await voterDashboard(getDatabase(), account.id, locale.id, locale.code)
   return Response.json(profile, {
     headers: { 'Cache-Control': 'private, no-store' },
   })

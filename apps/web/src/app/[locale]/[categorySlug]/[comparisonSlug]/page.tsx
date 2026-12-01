@@ -1,7 +1,9 @@
-import { publicComparisons } from '@voting/database'
+import { publicComments, publicComparisons } from '@voting/database'
 import { notFound } from 'next/navigation'
 import { categoryPath, deskCopy, homePath, matchupPath } from '@voting/i18n'
 import { MatchupDetail } from '@/components/public-content'
+import { Discussion } from '@/components/discussion'
+import { getCurrentAccount } from '@/lib/auth'
 import { getDatabase } from '@/lib/database'
 import { VotingDeskPoll } from '@/components/voting-desk-poll'
 import { LanguageLinks } from '@/components/language-links'
@@ -28,10 +30,10 @@ export async function generateMetadata(props: Props) {
 export default async function Matchup(props: Props) {
   const { locale, match } = await info(props)
   const copy = deskCopy(locale.code)
-  const [alternatives, related, query] = await Promise.all([
+  const [alternatives, related, query, comments, account] = await Promise.all([
     alternatePaths(locale, { comparisonId: match.id }),
     publicComparisons(getDatabase(), locale.langIds, { categoryId: match.category.id, limit: 5 }),
-    props.searchParams,
+    props.searchParams, publicComments(getDatabase(), match.id), getCurrentAccount(),
   ])
   const friendPick = typeof query.pick === 'string' ? match.candidates.find(({ id }) => id === query.pick)?.id : undefined
   const entries = [
@@ -48,6 +50,9 @@ export default async function Matchup(props: Props) {
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
     <MatchupDetail match={match} locale={locale.code}
       pollBoard={<VotingDeskPoll match={match} locale={locale.code} details friendPick={friendPick} />}
+      discussion={<Discussion comparisonId={match.id} initial={comments.map((comment) => ({ ...comment,
+        createdAt: comment.createdAt.toISOString() }))} signedIn={Boolean(account)}
+        candidates={match.candidates.map(({ id, name }) => ({ id, name }))} />}
       related={related.filter(({ id }) => id !== match.id)}
       languageLinks={<LanguageLinks links={alternatives} locale={locale.code} />} />
   </>

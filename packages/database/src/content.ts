@@ -84,6 +84,9 @@ export function saveComparison(db: Database, input: ComparisonInput, context: Co
     const { contestantIds, title, slug, description, ...fields } = input
     const [existing] = id ? await tx.select().from(comparisons).where(eq(comparisons.id, id)).for('update') : []
     if (id && !existing) return null
+    if (existing?.closedProcessedAt && fields.votingStatus !== 'CLOSED') {
+      throw new ContentConflict('Voting is final once results and prizes have been assigned.')
+    }
     const activeCategory = await tx.query.categories.findFirst({ where: eq(categories.id, fields.categoryId) })
     const selected = await tx.query.contestants.findMany({ where: inArray(contestants.id, contestantIds) })
     if (!activeCategory || selected.length !== contestantIds.length) throw new ContentConflict('Choose existing content.')

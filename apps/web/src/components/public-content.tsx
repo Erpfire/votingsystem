@@ -83,8 +83,8 @@ export function MatchupList({ matches, locale }: { matches: PublicComparison[]; 
   </ul>
 }
 
-export function MatchupDetail({ match, locale, languageLinks, pollBoard, related }: {
-  match: PublicComparison; locale: string; languageLinks?: ReactNode; pollBoard?: ReactNode; related?: PublicComparison[]
+export function MatchupDetail({ match, locale, languageLinks, pollBoard, related, discussion }: {
+  match: PublicComparison; locale: string; languageLinks?: ReactNode; pollBoard?: ReactNode; related?: PublicComparison[]; discussion?: ReactNode
 }) {
   const copy = deskCopy(locale)
   return (
@@ -131,6 +131,7 @@ export function MatchupDetail({ match, locale, languageLinks, pollBoard, related
           ))}
         </div>
       </section>
+      {discussion}
       {related?.length ? <section className="catalog" aria-labelledby="more-matchups">
         <div className="section-top"><h2 id="more-matchups">{copy.related}</h2>
           <Link className="button" href={matchupHref(locale, related[0])}>{copy.next}</Link></div>

@@ -2,21 +2,22 @@
 
 import { useState, type FormEvent } from 'react'
 
-export function VoterPreferences({ states, current }: {
-  states: { code: string; name: string }[]; current: string | null
+export function VoterPreferences({ states, current, emailOptIn, dailyReminderOptIn }: {
+  states: { code: string; name: string }[]; current: string | null; emailOptIn: boolean; dailyReminderOptIn: boolean
 }) {
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState(false)
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const selected = new FormData(event.currentTarget).get('state') || null
+    const fields = new FormData(event.currentTarget)
+    const selected = fields.get('state') || null
     setPending(true)
     setMessage('')
     try {
       const result = await fetch('/api/v1/profile', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ defaultStateCode: selected }),
+        body: JSON.stringify({ defaultStateCode: selected, emailOptIn: fields.has('resultEmails'), dailyReminderOptIn: fields.has('reminderEmails') }),
       })
       if (!result.ok) throw new Error()
       setError(false)
@@ -36,6 +37,8 @@ export function VoterPreferences({ states, current }: {
         {states.map(({ code, name }) => <option value={code} key={code}>{name}</option>)}
       </select>
     </label>
+    <label className="checkbox"><input type="checkbox" name="resultEmails" defaultChecked={emailOptIn} />Email me matchup results</label>
+    <label className="checkbox"><input type="checkbox" name="reminderEmails" defaultChecked={dailyReminderOptIn} />Email me a daily voting reminder</label>
     {message && <p role={error ? 'alert' : 'status'} className={error ? 'form-error' : 'form-success'}>{message}</p>}
     <button type="submit" className="button" disabled={pending}>Save voting preference</button>
   </form>

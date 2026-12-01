@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
 import {
   adminAuditLogs, comparisons, comparisonContestants, comparisonTranslations, contestants, contestantTranslations,
-  outboxEvents, stateVoteAggregates, voteAggregates, votes, voteBatches, reconciliationAlerts, defaultLocale, featuredComparison, saveComparison,
+  outboxEvents, castVote, comments, matchupPrizeWinners, stateVoteAggregates, voteAggregates, votes, voteBatches, reconciliationAlerts, defaultLocale, featuredComparison, saveComparison,
   createDatabase, emailVerificationTokens, findAccountByEmail, hashPassword,
   issueVerificationToken, users,
 } from '../src'
@@ -38,11 +38,11 @@ export async function expireTestVerification(email: string) {
   }
 }
 
-export async function createTestAdmin(email: string, password: string) {
+export async function createTestAdmin(email: string, password: string, role: 'ADMIN' | 'USER' = 'ADMIN') {
   const { db, pool } = createDatabase()
   try {
     await db.insert(users).values({
-      email, name: 'Phase 1 Test Admin', role: 'ADMIN',
+      email, name: role === 'ADMIN' ? 'Phase 1 Test Admin' : 'Test Voter', role,
       passwordHash: await hashPassword(password), emailVerifiedAt: new Date(),
     })
   } finally {
@@ -91,7 +91,7 @@ export async function createTestPoll(policy: TestPolicy = 'ONE_PER_SESSION') {
       votingPolicy: policy, votingPolicyConfig: {}, votingStartsAt: new Date(Date.now() - 60_000),
       votingEndsAt: new Date(Date.now() + 3_600_000), prizePoolEnabled: false, isFeatured: false,
     }, { actorId: account.id, languageId: locale.id })
-    return { id: id!, path: '/' + locale.code + '/' + launch.category.slug + '/' + slug, contestantIds }
+    return { id: id!, path: '/' + locale.code + '/' + launch.category.slug + '/' + slug, slug, contestantIds, categoryId: launch.category.id }
   } finally {
     await pool.end()
   }
@@ -101,6 +101,10 @@ export async function deleteTestPoll(id: string) {
   const { db, pool } = createDatabase()
   try {
     await db.transaction(async (tx) => {
+      const prizeRows = await tx.delete(matchupPrizeWinners).where(eq(matchupPrizeWinners.comparisonId, id)).returning({ id: matchupPrizeWinners.id })
+      const commentRows = await tx.delete(comments).where(eq(comments.comparisonId, id)).returning({ id: comments.id })
+      const moderationIds = [...prizeRows, ...commentRows].map(({ id }) => id)
+      if (moderationIds.length) await tx.delete(adminAuditLogs).where(inArray(adminAuditLogs.entityId, moderationIds))
       const batches = await tx.delete(voteBatches).where(eq(voteBatches.comparisonId, id)).returning({ id: voteBatches.id })
       if (batches.length) await tx.delete(adminAuditLogs).where(inArray(adminAuditLogs.entityId, batches.map(({ id }) => id)))
       await tx.delete(reconciliationAlerts).where(eq(reconciliationAlerts.comparisonId, id))
@@ -113,6 +117,17 @@ export async function deleteTestPoll(id: string) {
       await tx.delete(adminAuditLogs).where(eq(adminAuditLogs.entityId, id))
       await tx.delete(comparisons).where(eq(comparisons.id, id))
     })
+  } finally {
+    await pool.end()
+  }
+}
+
+export async function seedVerifiedVoteForTest(email: string, comparisonId: string, contestantId: string) {
+  const { db, pool } = createDatabase()
+  try {
+    const voter = await findAccountByEmail(db, email)
+    if (!voter) throw new Error('Seed the voter first.')
+    await castVote(db, { userId: voter.id, comparisonId, contestantId, stateCode: 'MH', idempotencyKey: randomUUID() })
   } finally {
     await pool.end()
   }

@@ -178,3 +178,20 @@ input:not([type="checkbox"], [type="radio"]), textarea, select { max-inline-size
 .admin-editor progress { inline-size: min(100%, 28rem); }
 .batch-release-list { display: grid; gap: .4rem; margin-block-start: .7rem; }
 .batch-release-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; border-block-start: 1px solid var(--line); padding-block-start: .45rem; }
+
+.discussion { margin-block-start: 2.6rem; padding: clamp(.9rem, 3vw, 1.6rem); background: var(--surface); border: 1px solid var(--line); }
+.discussion > .button { margin-block-start: .8rem; }
+.discussion > [role] { margin-block-start: .7rem; }
+.comment-thread { border-block-start: 1px solid var(--line); margin-block-start: .9rem; padding-block-start: .8rem; }
+.comment header, .comment-actions { display: flex; gap: .65rem; flex-wrap: wrap; }
+.comment header span, .comment-empty { color: var(--muted); }
+.comment p { overflow-wrap: anywhere; white-space: pre-wrap; margin-block: .3rem; }
+.comment-reply { border-inline-start: 2px solid var(--line); margin-inline-start: 1.2rem; padding-inline-start: .8rem; margin-block-start: .7rem; }
+.comment-empty { margin-block-start: .7rem; }
+
+.profile-layout { display: grid; grid-template-columns: 1fr 1.3fr; gap: 1rem; align-items: start; }
+.profile-records { display: grid; gap: .85rem; }
+.profile-layout .account-panel { inline-size: 100%; }
+.profile-layout .checkbox { display: flex; align-items: center; gap: .5rem; }
+.profile-records h2 { margin-block-end: .6rem; }
+@media (max-width: 740px) { .profile-layout { grid-template-columns: 1fr; } }

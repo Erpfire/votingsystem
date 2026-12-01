@@ -25,7 +25,7 @@ async function responseValue(url: string, method: string, body: object) {
   return result
 }
 
-export function VotingPanel({ match, locale, states, initialResults, initialChoice, defaultState, signedIn, status, details, friendPick, realtimeEndpoint }: {
+export function VotingPanel({ match, locale, states, initialResults, initialChoice, defaultState, signedIn, status: initialStatus, details, friendPick, realtimeEndpoint }: {
   match: PublicComparison; locale: string; states: StateOption[]; initialResults: PublicVoteResults;
   initialChoice: Choice | null; defaultState?: string | null; signedIn: boolean;
   status: 'open' | 'closed' | 'scheduled' | 'paused'; details?: boolean; friendPick?: string; realtimeEndpoint?: string;
@@ -37,6 +37,7 @@ export function VotingPanel({ match, locale, states, initialResults, initialChoi
   const sending = useRef(false)
   const starting = useRef(false)
   const { results, applyResults, connected } = useLiveResults(initialResults, realtimeEndpoint)
+  const status = results.votingStatus === 'CLOSED' ? 'closed' : initialStatus
   const [recorded, setRecorded] = useState(initialChoice)
   const [state, setState] = useState(defaultState ?? initialChoice?.stateCode ?? '')
   const [forceState, setForceState] = useState(false)

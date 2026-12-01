@@ -138,3 +138,17 @@ Resuming uses the remaining persisted milestones. Cancellation retains the
 published history. On startup and every minute, the worker recovers pending
 jobs from PostgreSQL. **Admin → Vote reconciliation** shows ledger differences
 and can queue a fresh check.
+
+## Discussion, voting history, and prizes
+
+Verified accounts can post or reply in a matchup discussion. Moderators can
+review flagged comments, resolve reports, and suspend voter accounts. Voters
+can see their history and closed-matchup accuracy under **My account**, where
+they can also opt in to daily email reminders.
+
+At the deadline, the worker closes the poll and draws from verified active
+users who voted for the contestant with the highest total. An equal vote
+count uses the published contestant order as the tiebreaker. A poll with no
+votes awards no prizes. Pending collected releases settle before the draw.
+The app issues claim codes, sends email notifications through the worker,
+and records manual payout status under **Admin → Prize payouts**.

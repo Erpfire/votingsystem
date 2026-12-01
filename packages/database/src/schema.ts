@@ -46,6 +46,7 @@ export const users = pgTable('users', {
   externalAuthId: text('external_auth_id'),
   defaultStateCode: varchar('default_state_code', { length: 8 }).references(() => indianStates.code),
   emailOptIn: boolean('email_opt_in').default(true).notNull(),
+  dailyReminderOptIn: boolean('daily_reminder_opt_in').default(false).notNull(),
   role: userRole('role').default('USER').notNull(),
   status: userStatus('status').default('ACTIVE').notNull(),
   createdAt: createdAt(),
@@ -256,6 +257,7 @@ export const comments = pgTable('comments', {
   userId: uuid('user_id').notNull().references(() => users.id),
   contestantId: uuid('contestant_id').references(() => contestants.id),
   body: text('body').notNull(),
+  parentId: uuid('parent_id').references((): AnyPgColumn => comments.id),
   status: commentStatus('status').default('VISIBLE').notNull(),
   moderatedBy: uuid('moderated_by').references(() => users.id),
   moderationReason: text('moderation_reason'),
@@ -268,9 +270,10 @@ export const commentReports = pgTable('comment_reports', {
   commentId: uuid('comment_id').notNull().references(() => comments.id, { onDelete: 'cascade' }),
   reportedBy: uuid('reported_by').references(() => users.id),
   reason: text('reason').notNull(),
+  reporterKey: text('reporter_key'),
   resolved: boolean('resolved').default(false).notNull(),
   createdAt: createdAt(),
-})
+}, (table) => [unique().on(table.commentId, table.reporterKey)])
 
 export const matchupPrizeWinners = pgTable('matchup_prize_winners', {
   id: id(),
@@ -331,3 +334,19 @@ export const comparisonPageViews = pgTable('comparison_page_views', {
   viewDate: date('view_date').notNull(),
   viewCount: bigint('view_count', { mode: 'bigint' }).default(sql`0`).notNull(),
 }, (table) => [unique().on(table.comparisonId, table.languageId, table.viewDate)])
+
+export const notificationEmails = pgTable('notification_emails', {
+  id: id(),
+  deliveryKey: text('delivery_key').notNull().unique(),
+  comparisonId: uuid('comparison_id').references(() => comparisons.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: varchar('kind', { length: 24 }).$type<'RESULT' | 'PRIZE' | 'DAILY_REMINDER'>().notNull(),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+  path: text('path').notNull(),
+  sentAt: instant('sent_at'),
+  leaseAt: instant('lease_at'),
+  createdAt: createdAt(),
+}, (table) => [
+  index('notification_emails_unsent_idx').on(table.createdAt).where(sql`${table.sentAt} IS NULL`),
+])

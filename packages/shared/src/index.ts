@@ -20,3 +20,5 @@ export function redisConnection(redisUrl: string) {
 export * from './release-schedule'
 
 export * from './batch-queue'
+
+export * from './matchup-jobs'

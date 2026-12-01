@@ -26,3 +26,10 @@ export * from './online-voting'
 export * from './offline-voting'
 
 export * from './reconciliation'
+
+export * from './matchup-closing'
+
+export * from './notification-email'
+
+export * from './community'
+export * from './profile'
