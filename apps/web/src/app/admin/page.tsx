@@ -21,7 +21,10 @@ export default async function Admin() {
         <Link className="button" href="/admin/comparisons">Matchups</Link>
         {account.role !== 'EDITOR' && <Link className="button" href="/admin/languages">Languages</Link>}
         <Link className="button" href="/admin/translations">Translations</Link>
-        {account.role !== 'EDITOR' && <Link className="button" href="/admin/vote-batches">Offline vote batches</Link>}
+        {account.role !== 'EDITOR' && <>
+          <Link className="button" href="/admin/vote-batches">Offline vote batches</Link>
+          <Link className="button" href="/admin/reconciliation">Vote reconciliation</Link>
+        </>}
       </nav>
       <p className="account-note"><Link href="/account">Your account</Link></p>
     </section>

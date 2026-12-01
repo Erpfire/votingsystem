@@ -132,3 +132,9 @@ count per line. The counts must add up to the collected total.
 The schedule is saved in PostgreSQL before the worker receives jobs. The public
 results count only releases that have been published. Each release also updates
 the state totals and sends a committed outbox event.
+
+The batch detail page can pause, resume, accelerate, or cancel pending releases.
+Resuming uses the remaining persisted milestones. Cancellation retains the
+published history. On startup and every minute, the worker recovers pending
+jobs from PostgreSQL. **Admin → Vote reconciliation** shows ledger differences
+and can queue a fresh check.

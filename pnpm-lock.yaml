@@ -196,7 +196,11 @@ importers:
 
   packages/i18n: {}
 
-  packages/shared: {}
+  packages/shared:
+    dependencies:
+      bullmq:
+        specifier: ^5.0.0
+        version: 5.81.6
 
   packages/validation:
     dependencies:

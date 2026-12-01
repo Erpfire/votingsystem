@@ -127,3 +127,54 @@ export function releaseQueueFailure(db: Database, keys: string[]) {
   return db.update(voteReleaseEvents).set({ errorMessage: 'Queue enqueue failed. Awaiting recovery.' })
     .where(and(inArray(voteReleaseEvents.uniqueJobKey, keys), eq(voteReleaseEvents.status, 'PENDING')))
 }
+
+export function controlVoteBatch(db: Database, input: {
+  id: string; actorId: string; action: import('@voting/validation').BatchAction; endAt?: Date;
+}, now = new Date()) {
+  return db.transaction(async (tx) => {
+    const { id, actorId, action, endAt } = input
+    const known = await tx.query.voteBatches.findFirst({ columns: { comparisonId: true }, where: eq(voteBatches.id, id) })
+    if (!known) return null
+    const [match] = await tx.select().from(comparisons).where(eq(comparisons.id, known.comparisonId)).for('update')
+    const [batch] = await tx.select().from(voteBatches).where(eq(voteBatches.id, id)).for('update')
+    if (!batch || !match) return null
+
+    const next = { pause: 'PAUSED', resume: 'ACTIVE', cancel: 'CANCELLED', accelerate: batch.status } as const
+    const intended = next[action]
+    if (action !== 'accelerate' && intended === batch.status) return batch
+    if (batch.status === 'COMPLETED' || batch.status === 'CANCELLED') throw new ContentConflict('This batch has already finished.')
+    if (action === 'pause' && batch.status !== 'ACTIVE' || action === 'resume' && batch.status !== 'PAUSED') {
+      throw new ContentConflict('This action does not apply to the current batch status.')
+    }
+
+    if (action === 'cancel') {
+      await tx.update(voteReleaseEvents).set({ status: 'CANCELLED', errorMessage: null }).where(and(
+        eq(voteReleaseEvents.batchId, id), eq(voteReleaseEvents.status, 'PENDING'),
+      ))
+    }
+
+    if (action === 'accelerate') {
+      const duration = (endAt?.getTime() ?? 0) - now.getTime()
+      if (!endAt || duration <= 0 || endAt >= batch.endAt || endAt > match.votingEndsAt) {
+        throw new ContentConflict('Choose an earlier release end time that is still in the future.')
+      }
+      const pending = (await matchingEvents(tx, id)).filter(({ status }) => status === 'PENDING')
+      for (const [index, event] of pending.entries()) {
+        const compressed = now.getTime() + Math.floor(duration * (index + 1) / pending.length)
+        await tx.update(voteReleaseEvents).set({
+          scheduledAt: new Date(Math.min(event.scheduledAt.getTime(), compressed)), errorMessage: null,
+        }).where(eq(voteReleaseEvents.id, event.id))
+      }
+    }
+
+    const [updated] = await tx.update(voteBatches).set({
+      status: intended, updatedAt: now, ...(action === 'accelerate' && { endAt }),
+    }).where(eq(voteBatches.id, id)).returning()
+    await tx.insert(adminAuditLogs).values({
+      adminId: actorId, action: action.toUpperCase(), entityType: 'vote_batches', entityId: id,
+      oldValue: { status: batch.status, endsAt: batch.endAt.toISOString(), publishedVotes: batch.publishedVotes },
+      newValue: { status: updated.status, endsAt: updated.endAt.toISOString(), publishedVotes: updated.publishedVotes },
+    })
+    return updated
+  })
+}

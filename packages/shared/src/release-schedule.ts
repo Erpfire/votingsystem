@@ -54,11 +54,11 @@ export function planReleaseSchedule(input: Schedule): PlannedRelease[] {
 
 export const releaseQueueName = 'vote-release'
 export const releaseJobName = 'publish-collected-votes'
-export type ReleaseJob = { eventId: string }
+export type ReleaseJob = { eventId: string; scheduledAt?: number }
 export type QueuedRelease = { id: string; uniqueJobKey: string; scheduledAt: Date }
 
 export const toReleaseJob = (event: QueuedRelease) => ({
-  name: releaseJobName, data: { eventId: event.id },
+  name: releaseJobName, data: { eventId: event.id, scheduledAt: event.scheduledAt.getTime() },
   opts: { jobId: event.uniqueJobKey, delay: Math.max(0, event.scheduledAt.getTime() - Date.now()),
     attempts: 5, backoff: { type: 'exponential' as const, delay: 1000 }, removeOnComplete: true, removeOnFail: true },
 })

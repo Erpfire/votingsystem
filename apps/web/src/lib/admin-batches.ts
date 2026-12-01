@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq'
 import { ContentConflict, hasRole, pendingReleases, releaseQueueFailure } from '@voting/database'
-import { redisConnection, releaseQueueName, toReleaseJob, type ReleaseJob } from '@voting/shared'
+import { redisConnection, releaseQueueName, synchronizeReleaseJobs, type ReleaseJob } from '@voting/shared'
 import { redisUrl } from '@voting/validation'
 import { getCurrentAccount } from './auth'
 import { getDatabase } from './database'
@@ -26,7 +26,7 @@ export async function enqueueBatch(batchId: string) {
   const pending = await pendingReleases(db, batchId)
   if (!pending.length) return true
   try {
-    await queue().addBulk(pending.map(toReleaseJob))
+    await synchronizeReleaseJobs(queue(), pending)
     return true
   } catch {
     const failed = releaseQueue

@@ -11,3 +11,7 @@ export const batchInput = z.object({
   notes: z.string().trim().max(3000).default(''),
 }).strict()
 export type BatchInput = z.output<typeof batchInput>
+
+export const batchAction = z.enum(['pause', 'resume', 'accelerate', 'cancel'])
+export const accelerateInput = z.object({ endAt: instant }).strict()
+export type BatchAction = z.output<typeof batchAction>
