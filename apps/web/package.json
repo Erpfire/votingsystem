@@ -1,0 +1,32 @@
+{
+  "name": "@voting/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@tailwindcss/postcss": "^4.0.0",
+    "tailwindcss": "^4.0.0"
+  },
+  "scripts": {
+    "typecheck": "next typegen && tsc --noEmit",
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "next-auth": "5.0.0-beta.32",
+    "argon2": "^0.44.0",
+    "bullmq": "^5.0.0",
+    "@voting/database": "workspace:*",
+    "@voting/shared": "workspace:*",
+    "@voting/i18n": "workspace:*",
+    "@voting/validation": "workspace:*",
+    "zod": "^4.0.0",
+    "ioredis": "5.11.1"
+  }
+}

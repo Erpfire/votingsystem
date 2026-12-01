@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <path fill="#183137" d="M0 0h160v160H0z"/>
+  <path fill="#224448" d="M0 0v160h126z"/>
+  <path fill="none" stroke="#70bfaa" stroke-opacity=".45" d="M18.5 18.5h123v123h-123z"/>
+  <text x="80" y="94" text-anchor="middle" fill="#b1ebd9" font-family="system-ui, sans-serif" font-size="41" font-weight="650">RG</text>
+</svg>

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "AUTH_SECRET", "AUTH_URL", "SMTP_*", "REALTIME_PORT"]
+    },
+    "build": { "dependsOn": ["^build", "^typecheck"], "outputs": [".next/**", "!.next/cache/**"] },
+    "typecheck": { "dependsOn": ["^typecheck"], "outputs": [] }
+  }
+}

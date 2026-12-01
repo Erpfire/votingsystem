@@ -1,0 +1,18 @@
+import { drizzle } from 'drizzle-orm/node-postgres'
+import pg from 'pg'
+import { databaseUrl } from '@voting/validation'
+import * as schema from './schema'
+
+export function createDatabase(connectionString = process.env.DATABASE_URL) {
+  const pool = new pg.Pool({
+    connectionString: databaseUrl.parse(connectionString),
+    options: '-c timezone=UTC',
+  })
+
+  return { db: drizzle(pool, { schema }), pool }
+}
+
+export type Database = ReturnType<typeof createDatabase>['db']
+export * from './accounts'
+export * from './foundation'
+export * from './schema'

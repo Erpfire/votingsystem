@@ -1,0 +1,21 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { hasRole } from '@voting/database'
+import { getCurrentAccount } from '../../lib/auth'
+
+export const metadata: Metadata = { title: 'Admin area', robots: { index: false, follow: false } }
+
+export default async function Admin() {
+  const account = await getCurrentAccount()
+  if (!account) redirect('/sign-in')
+  if (!hasRole(account, ['ADMIN', 'SUPER_ADMIN'])) redirect('/account?admin=denied')
+
+  return (
+    <section className="account-panel">
+      <h1>Admin area</h1>
+      <p>Signed in as <strong>{account.name}</strong>.</p>
+      <p className="account-note"><Link href="/account">Your account</Link></p>
+    </section>
+  )
+}

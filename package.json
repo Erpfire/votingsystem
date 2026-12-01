@@ -1,0 +1,27 @@
+{
+  "name": "votingsystem",
+  "private": true,
+  "packageManager": "pnpm@10.6.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "dotenv -e .env -- turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "test": "vitest run",
+    "test:integration": "dotenv -e .env -- vitest run --config vitest.integration.config.mts",
+    "test:e2e": "dotenv -e .env -- playwright test",
+    "db:generate": "pnpm --filter @voting/database db:generate",
+    "db:migrate": "dotenv -e .env -- pnpm --filter @voting/database db:migrate",
+    "db:seed": "dotenv -e .env -- pnpm --filter @voting/database db:seed"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@types/node": "^24.10.0",
+    "dotenv-cli": "^11.0.0",
+    "turbo": "^2.11.13",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.0"
+  }
+}
