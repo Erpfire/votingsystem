@@ -1,0 +1,515 @@
+# Implementation Blueprint: Multilingual Real-Time Versus Voting Platform
+
+> **Purpose of this document:** This is a complete, implementation-ready technical & product specification combining `plan/myplan.txt` with finalized product, UX, state-analytics, moderation, and reward-system requirements. An AI coding agent can implement the entire platform directly from this blueprint.
+>
+> **Strict Rule:** Do not invent shortcuts that violate any rule in Section 12 (Non-Negotiable Invariants).
+
+---
+
+## 1. Product Vision & Visual Design Standard ("Election-Desk Quality")
+
+The platform is a **high-trust, multilingual, real-time character & entity comparison and voting platform** (e.g., *Goku vs Saitama*, *Amitabh Bachchan vs Shah Rukh Khan*, *Santa Claus vs Easter Bunny*, *Narendra Modi vs Rahul Gandhi*, *Android vs iOS*).
+
+### Visual & UX Standard (Non-Negotiable)
+The UI must look **authoritative, editorial, and broadcast-grade**—on par with a national election results desk or major newsroom poll, **not** a cluttered or cheesy meme site:
+- **Typography & Numbers:** Clean editorial sans-serif + `font-variant-numeric: tabular-nums` on all live vote counters, percentages, and countdowns so numbers never jitter during real-time updates.
+- **Color & Contrast:** Refined neutral canvas (crisp slate/white light mode with optional dark mode) paired with two dignified, high-contrast contestant accent colors (e.g., Indigo vs Amber/Crimson) for split bars and charts.
+- **Comparison Hero:** Side-by-side contestant cards with portrait/image, concise bio, unified vote total, live percentage split bar, subtle `LIVE` pulse badge, and time-bound countdown (`Voting closes Jan 5, 2027`).
+- **Character Stats & Specs:** Clean visual stat comparison bars / attribute matrix (e.g., Power, Speed, Popularity, Impact — configurable per category) alongside structured multi-section descriptions.
+- **India State-Wise Analytics:** Interactive India State/UT breakdown (choropleth map or clean state-by-state horizontal bar leaderboard) showing how each Indian State/UT is voting.
+- **Mobile-First Polish:** Seamless 1-column/compact split-header layout on mobile phones without horizontal overflow.
+
+---
+
+## 2. Concrete Technology Stack
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Monorepo | `pnpm` workspaces + `turborepo` | Shared types, DB client, validation, and i18n utilities |
+| Language | TypeScript (`strict: true`) | Shared `tsconfig.base.json` across all apps and packages |
+| Web & Admin UI | Next.js (App Router) + React | Public SSR/ISR pages + `/admin` dashboard |
+| Styling & UI | Tailwind CSS + `shadcn/ui` | Accessible components, RTL-compatible (`dir="ltr" \| "rtl"`) |
+| Charts & Maps | `recharts` + lightweight India SVG/GeoJSON map | State-wise breakdown & character stat comparisons |
+| Database | PostgreSQL 16+ | Single source of truth for votes, schedules, content, and outbox |
+| ORM & Migrations | Drizzle ORM + `drizzle-kit` | Explicit `SELECT ... FOR UPDATE` locks, clean transactions, small worker bundle |
+| Queue & Scheduler | BullMQ + Redis 7+ | Delayed vote releases, email notifications, winner draws, recovery |
+| Real-time Server | Standalone Node.js + Socket.IO + `@socket.io/redis-adapter` | Dedicated `apps/realtime` process; Next.js API routes do **not** host WebSockets |
+| Validation | Zod | Shared request/response/env schemas in `packages/validation` |
+| Auth | Auth.js (NextAuth v5) | Email verification, password hashing (`argon2`/`bcrypt`), RBAC (`SUPER_ADMIN`, `ADMIN`, `MODERATOR`, `EDITOR`, `USER`) |
+| Email | Nodemailer / Resend / SMTP (via BullMQ) | Async progress updates, closing reminders, and prize winner notifications |
+| Object Storage | S3-compatible (MinIO locally, AWS S3 / R2 in prod) | Validated image uploads for contestants & categories |
+| Testing | Vitest + Supertest + Playwright | Unit, integration, concurrency, worker/Redis recovery, and E2E |
+| Containers | Docker + `docker-compose.yml` | Postgres, Redis, MinIO, `web`, `worker`, `realtime` |
+
+---
+
+## 3. Monorepo Structure
+
+```text
+votingsystem/
+├── apps/
+│   ├── web/                      # Next.js App Router (Public site + Admin dashboard + REST API v1)
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   │   ├── [locale]/     # Public multilingual routes
+│   │   │   │   ├── profile/      # Registered user profile (saved state, history, prediction score, prizes)
+│   │   │   │   ├── admin/        # Protected Admin & Moderation Dashboard
+│   │   │   │   ├── api/v1/       # Versioned REST API route handlers
+│   │   │   │   ├── sitemap.xml/  # Dynamic multilingual sitemap
+│   │   │   │   └── robots.txt/
+│   │   │   ├── components/       # Public, Election-Desk UI & Admin components
+│   │   │   ├── features/         # voting, comparisons, state-map, comments, batches, prizes, translations
+│   │   │   ├── hooks/            # Socket.IO client hook, reconnect sync
+│   │   │   └── lib/              # Auth, S3 client, rate limiter, profanity filter, Redis client
+│   │   └── next.config.ts
+│   │
+│   ├── worker/                   # Standalone Node.js BullMQ worker
+│   │   └── src/
+│   │       ├── index.ts          # Bootstraps queues, startup recovery, graceful shutdown
+│   │       ├── queues/           # vote-release, email-notifications, matchup-close, reconciliation
+│   │       ├── processors/       # vote-release, matchup-close-and-draw, email, reconciliation
+│   │       └── services/         # schedule-recovery.service.ts, winner-draw.service.ts
+│   │
+│   └── realtime/                 # Standalone Node.js Socket.IO server + outbox dispatcher
+│       └── src/
+│           ├── index.ts          # HTTP + Socket.IO server + healthcheck
+│           ├── outbox-relay.ts   # Polls/listens to PostgreSQL `outbox_events` and emits to rooms
+│           └── rooms.ts          # Room join/leave handlers (`comparison:<comparisonId>`)
+│
+├── packages/
+│   ├── database/                 # Drizzle schema, migrations, seed (languages + 36 Indian States/UTs), TX helpers
+│   ├── validation/               # Zod schemas for API, batch schedules, comments, translations, env vars
+│   ├── shared/                   # Domain types, Indian states list, schedule math, error classes
+│   └── i18n/                     # Locale resolution, fallback logic, UI dictionary loader
+│
+├── docker/
+│   ├── web.Dockerfile
+│   ├── worker.Dockerfile
+│   └── realtime.Dockerfile
+├── docker-compose.yml
+├── turbo.json
+├── pnpm-workspace.yaml
+└── .env.example
+```
+
+---
+
+## 4. System Architecture & Data Flow
+
+```text
+                    +-------------------+
+                    |  Public Visitors  |
+                    |  & Registered     |
+                    +---------+---------+
+                              |
+              HTTPS (SSR/API) | WebSocket (Socket.IO)
+                +-------------+-------------+
+                |                           |
+                v                           v
+      +---------+---------+       +---------+---------+
+      |     apps/web      |       |   apps/realtime   |
+      | (Next.js + APIv1) |       |  (Socket.IO Hub)  |
+      +----+---------+----+       +---------+---------+
+           |         |                      ^
+   Writes  |         | Enqueues             | Reads committed
+   & Reads |         | Jobs                 | outbox_events
+           v         v                      | (LISTEN/NOTIFY + poll)
+   +-------+---+   +-+----------+           |
+   |PostgreSQL |   |   Redis    |           |
+   |(Source of |   |  (BullMQ   |           |
+   |  Truth)   |   |  & Cache)  |           |
+   +-----+-----+   +-----+------+           |
+         ^               |                  |
+         |               v                  |
+         |         +-----+------+           |
+         +---------+apps/worker +-----------+
+          Atomic   |(Batches,   |
+          TXNs     | Draws,     |
+                   | Emails,    |
+                   | Recovery)  |
+                   +------------+
+```
+
+### Key Architectural Boundaries
+1. **PostgreSQL is the single source of truth.** Every online vote, state selection, offline batch, release event, aggregate count, comment, prize winner, and outbox event is committed in PostgreSQL.
+2. **Redis is ephemeral.** Used for BullMQ delayed jobs, Socket.IO Redis adapter, rate-limiting counters, and read-through caching. Losing Redis must never lose votes or pending schedules.
+3. **Transactional Outbox Pattern.** Neither `apps/web` nor `apps/worker` emits Socket.IO events before a DB transaction commits. Both write an `outbox_events` row inside the *same* database transaction as the `vote_aggregates` update. `apps/realtime` reads committed `outbox_events` and broadcasts to Socket.IO rooms.
+
+---
+
+## 5. Complete PostgreSQL Database Schema
+
+All IDs use `uuid` (`DEFAULT gen_random_uuid()`). All timestamps use `timestamptz` in UTC.
+
+### 5.1 Enums
+- `user_role`: `'SUPER_ADMIN' | 'ADMIN' | 'MODERATOR' | 'EDITOR' | 'USER'`
+- `user_status`: `'ACTIVE' | 'SUSPENDED'`
+- `publish_status`: `'DRAFT' | 'PUBLISHED' | 'ARCHIVED'`
+- `voting_status`: `'OPEN' | 'PAUSED' | 'CLOSED' | 'SCHEDULED'`
+- `voting_policy`: `'ONE_PER_SESSION' | 'ONE_PER_ACCOUNT' | 'ONE_PER_INTERVAL' | 'RATE_LIMITED' | 'CAPTCHA_GUEST'`
+- `batch_status`: `'PENDING' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED'`
+- `schedule_type`: `'UNIFORM' | 'RANDOMIZED' | 'CUSTOM'`
+- `release_event_status`: `'PENDING' | 'PROCESSED' | 'CANCELLED' | 'FAILED'`
+- `outbox_status`: `'PENDING' | 'PUBLISHED' | 'FAILED'`
+- `comment_status`: `'VISIBLE' | 'PENDING_REVIEW' | 'HIDDEN' | 'DELETED'`
+- `prize_payout_status`: `'UNCLAIMED' | 'CONTACTED' | 'PAID' | 'FORFEITED'`
+
+### 5.2 Core Tables
+
+#### `indian_states` (Reference Table — Seeded with all 28 States + 8 Union Territories)
+- `code` (varchar(8), PK — e.g. `'MH'`, `'UP'`, `'DL'`, `'WB'`, `'TN'`, `'KA'`, `'UNSPEC'` for optional unspecified offline batches)
+- `name` (text, not null)
+- `type` (varchar(16), not null — `'STATE' | 'UT' | 'OTHER'`)
+- `is_selectable_by_voter` (boolean, default true, not null — `false` for `'UNSPEC'`)
+
+#### `users`
+- `id` (uuid, PK)
+- `email` (text, unique, not null)
+- `email_verified_at` (timestamptz, nullable — required for prize eligibility)
+- `name` (text, not null)
+- `password_hash` (text, nullable)
+- `external_auth_provider` (text, nullable)
+- `external_auth_id` (text, nullable)
+- `default_state_code` (varchar(8), FK -> `indian_states.code`, nullable — saved state for 1-click voting)
+- `email_opt_in` (boolean, default true, not null — candidate progress & result emails)
+- `role` (`user_role`, default `'USER'`, not null)
+- `status` (`user_status`, default `'ACTIVE'`, not null)
+- `created_at`, `updated_at` (timestamptz)
+
+#### `languages`
+- `id` (uuid, PK)
+- `code` (varchar(16), unique, not null — e.g. `'en'`, `'hi'`, `'bn'`, `'ta'`, `'te'`, `'mr'`, `'gu'`, `'kn'`, `'ml'`, `'ar'`)
+- `name` (text, not null)
+- `native_name` (text, not null)
+- `direction` (varchar(3), default `'ltr'`, not null — `'ltr' | 'rtl'`)
+- `is_default` (boolean, default false, not null) — partial unique index `WHERE is_default = true`
+- `is_fallback` (boolean, default false, not null) — partial unique index `WHERE is_fallback = true`
+- `is_enabled` (boolean, default true, not null)
+- `sort_order` (int, default 0, not null)
+- `created_at`, `updated_at` (timestamptz)
+
+#### `categories` & `category_translations`
+- `categories`: `id` (uuid, PK), `parent_id` (uuid, FK -> `categories.id`, nullable), `status` (`publish_status`), `sort_order` (int), `created_at`, `updated_at`
+- `category_translations`: `id` (uuid, PK), `category_id` (uuid, FK), `language_id` (uuid, FK), `name` (text), `slug` (text), `description` (text, nullable), `seo_title` (text, nullable), `seo_description` (text, nullable)
+- **Constraints:** `UNIQUE(category_id, language_id)`, `UNIQUE(language_id, slug)`
+
+#### `comparisons` & `comparison_translations`
+- `comparisons`:
+  - `id` (uuid, PK)
+  - `category_id` (uuid, FK -> `categories.id`, not null)
+  - `status` (`publish_status`, default `'DRAFT'`, not null)
+  - `voting_status` (`voting_status`, default `'OPEN'`, not null)
+  - `voting_policy` (`voting_policy`, default `'ONE_PER_SESSION'`, not null)
+  - `voting_policy_config` (jsonb, default `'{}'`, not null)
+  - `is_featured` (boolean, default false, not null)
+  - `voting_starts_at` (timestamptz, default `now()`, not null)
+  - `voting_ends_at` (timestamptz, not null — flexible closing date per comparison, e.g. `2027-01-05T23:59:59+05:30`)
+  - `prize_pool_enabled` (boolean, default true, not null)
+  - `winner_contestant_id` (uuid, FK -> `contestants.id`, nullable — set when voting closes)
+  - `closed_processed_at` (timestamptz, nullable — idempotency guard for close + prize draw)
+  - `published_at` (timestamptz, nullable)
+  - `created_by` (uuid, FK -> `users.id`, nullable)
+  - `created_at`, `updated_at` (timestamptz)
+- `comparison_translations`:
+  - `id` (uuid, PK), `comparison_id` (uuid, FK), `language_id` (uuid, FK)
+  - `title` (text), `slug` (text), `description` (text), `seo_title` (text, nullable), `seo_description` (text, nullable)
+  - `is_manually_edited` (boolean, default true, not null)
+  - **Constraints:** `UNIQUE(comparison_id, language_id)`, `UNIQUE(language_id, slug)`
+
+#### `contestants` & `contestant_translations`
+- `contestants`:
+  - `id` (uuid, PK)
+  - `image_url` (text, nullable), `image_key` (text, nullable)
+  - `accent_color` (varchar(16), nullable — e.g. `'#2563eb'`)
+  - `stats` (jsonb, default `'[]'`, not null — numeric stats for visual stat bars, e.g. `[{ "key": "power", "label": "Power", "value": 95, "max": 100 }]`)
+  - `status` (`publish_status`, default `'PUBLISHED'`, not null)
+  - `created_at`, `updated_at` (timestamptz)
+- `contestant_translations`:
+  - `id` (uuid, PK), `contestant_id` (uuid, FK), `language_id` (uuid, FK)
+  - `name` (text, not null), `introduction` (text, not null), `description` (text, not null)
+  - `sections` (jsonb, default `'[]'`, not null — `[{ "key": "abilities", "title": "Abilities", "content": "..." }]`)
+  - `specifications` (jsonb, default `'{}'`, not null)
+  - `seo_title` (text, nullable), `seo_description` (text, nullable)
+  - `is_manually_edited` (boolean, default true, not null)
+  - **Constraints:** `UNIQUE(contestant_id, language_id)`
+
+#### `comparison_contestants`
+- `id` (uuid, PK), `comparison_id` (uuid, FK), `contestant_id` (uuid, FK), `display_order` (int, default 0)
+- **Constraint:** `UNIQUE(comparison_id, contestant_id)` — supports 2 or more contestants cleanly.
+
+#### `votes` (Online Votes Ledger — Strict 1 Vote = 1 Vote)
+- `id` (uuid, PK)
+- `comparison_id` (uuid, FK -> `comparisons.id` ON DELETE CASCADE, not null)
+- `contestant_id` (uuid, FK -> `contestants.id` ON DELETE RESTRICT, not null)
+- `state_code` (varchar(8), FK -> `indian_states.code`, not null — **mandatory** for every online vote)
+- `user_id` (uuid, FK -> `users.id`, nullable — populated if logged in)
+- `voter_token_hash` (varchar(128), nullable — HMAC-SHA256 of signed `HttpOnly` visitor cookie)
+- `idempotency_key` (varchar(128), unique, not null)
+- `created_at` (timestamptz, default `now()`, not null)
+- **Indexes:**
+  - `INDEX(comparison_id, contestant_id)`
+  - `INDEX(comparison_id, state_code, contestant_id)`
+  - `INDEX(comparison_id, user_id, created_at)`
+  - `INDEX(comparison_id, voter_token_hash, created_at)`
+
+#### `vote_batches` & `vote_release_events` (Administrative Offline Vote Batches)
+- `vote_batches`:
+  - `id` (uuid, PK), `comparison_id` (uuid, FK), `contestant_id` (uuid, FK)
+  - `state_code` (varchar(8), FK -> `indian_states.code`, default `'UNSPEC'`, not null — optional state attribution for offline votes)
+  - `total_votes` (int, `CHECK (total_votes > 0)`)
+  - `published_votes` (int, default 0, `CHECK (published_votes >= 0 AND published_votes <= total_votes)`)
+  - `status` (`batch_status`, default `'PENDING'`), `schedule_type` (`schedule_type`)
+  - `schedule_config` (jsonb, default `'{}'`), `start_at` (timestamptz), `end_at` (timestamptz)
+  - `notes` (text, nullable), `created_by` (uuid, FK -> `users.id`), `created_at`, `updated_at`
+- `vote_release_events`:
+  - `id` (uuid, PK), `batch_id` (uuid, FK -> `vote_batches.id` ON DELETE CASCADE)
+  - `sequence_number` (int), `scheduled_at` (timestamptz), `vote_increment` (int, `CHECK (vote_increment > 0)`)
+  - `status` (`release_event_status`, default `'PENDING'`)
+  - `unique_job_key` (varchar(160), unique, not null)
+  - `processed_at` (timestamptz, nullable), `error_message` (text, nullable)
+
+#### `vote_aggregates` & `state_vote_aggregates`
+- `vote_aggregates` (Unified Authoritative Counter):
+  - `comparison_id` (uuid, FK), `contestant_id` (uuid, FK)
+  - `online_votes` (bigint, default 0), `published_offline_votes` (bigint, default 0)
+  - `total_votes` (bigint, default 0, `CHECK (total_votes = online_votes + published_offline_votes)`)
+  - `updated_at` (timestamptz)
+  - **PK:** `(comparison_id, contestant_id)`
+- `state_vote_aggregates` (Fast State-Wise Breakdown):
+  - `comparison_id` (uuid, FK), `contestant_id` (uuid, FK), `state_code` (varchar(8), FK -> `indian_states.code`)
+  - `total_votes` (bigint, default 0, not null)
+  - **PK:** `(comparison_id, contestant_id, state_code)`
+
+#### `comments` & `comment_reports` (Moderation System)
+- `comments`:
+  - `id` (uuid, PK), `comparison_id` (uuid, FK), `user_id` (uuid, FK -> `users.id`)
+  - `contestant_id` (uuid, FK -> `contestants.id`, nullable — optional "Team Goku" badge)
+  - `body` (text, not null)
+  - `status` (`comment_status`, default `'VISIBLE'`, not null)
+  - `moderated_by` (uuid, FK -> `users.id`, nullable), `moderation_reason` (text, nullable)
+  - `created_at`, `updated_at` (timestamptz)
+- `comment_reports`:
+  - `id` (uuid, PK), `comment_id` (uuid, FK -> `comments.id` ON DELETE CASCADE)
+  - `reported_by` (uuid, FK -> `users.id`, nullable), `reason` (text, not null)
+  - `resolved` (boolean, default false, not null), `created_at` (timestamptz)
+
+#### `matchup_prize_winners` (Prediction Prize Draw & Manual Payout Tracker)
+- `id` (uuid, PK)
+- `comparison_id` (uuid, FK -> `comparisons.id`, not null)
+- `user_id` (uuid, FK -> `users.id`, not null)
+- `rank` (int, not null — `1` = ₹100, `2` = ₹50, `3` = ₹10, `4..103` = ₹1)
+- `prize_amount_inr` (int, not null — `100`, `50`, `10`, or `1`)
+- `claim_code` (varchar(32), unique, not null — e.g. `WIN-8F3A-9102`)
+- `payout_status` (`prize_payout_status`, default `'UNCLAIMED'`, not null)
+- `admin_notes` (text, nullable — e.g. "Paid offline via UPI on 2027-01-06")
+- `paid_at` (timestamptz, nullable)
+- `created_at` (timestamptz, default `now()`, not null)
+- **Constraints:** `UNIQUE(comparison_id, user_id)`, `UNIQUE(comparison_id, rank)`
+
+#### `outbox_events`, `admin_audit_logs`, `reconciliation_alerts`, `comparison_page_views`
+- `outbox_events`: `id` (bigserial, PK), `event_type`, `comparison_id`, `payload` (jsonb), `status` (`outbox_status`), `created_at`, `published_at`
+- `admin_audit_logs`: `id` (uuid, PK), `admin_id` (uuid), `action`, `entity_type`, `entity_id`, `old_value` (jsonb), `new_value` (jsonb), `created_at`
+- `reconciliation_alerts`: `id` (uuid, PK), `comparison_id`, `contestant_id`, `expected_online`, `actual_online`, `expected_offline`, `actual_offline`, `resolved` (boolean), `created_at`
+- `comparison_page_views`: `id` (bigserial, PK), `comparison_id`, `language_id`, `view_date` (date), `view_count` (bigint), `UNIQUE(comparison_id, language_id, view_date)`
+
+---
+
+## 6. Core Workflows & Concurrency Design
+
+### 6.1 Guest & Registered Online Voting (Immediate, Never Queued)
+1. **State Selection:**
+   - **Guest visitor:** Must select their Indian State/UT from a clean selector before the vote submits (stored in local state/cookie for convenience across the session, and sent in the API payload).
+   - **Registered user:** If `user.default_state_code` is set, pre-selected automatically for **1-click voting** (can still be overridden if desired).
+2. **Request:** Client sends `POST /api/v1/comparisons/:id/votes` with `{ contestantId, stateCode, idempotencyKey, captchaToken? }`.
+3. **Validation & Policy Check (`apps/web`):**
+   - Validate `stateCode` exists in `indian_states` and `is_selectable_by_voter = true`.
+   - Verify comparison `status === 'PUBLISHED'`, `voting_status === 'OPEN'`, and `voting_starts_at <= now() <= voting_ends_at`.
+   - Enforce `voting_policy` (`ONE_PER_SESSION`, `ONE_PER_ACCOUNT`, `ONE_PER_INTERVAL`, `RATE_LIMITED`, `CAPTCHA_GUEST`).
+   - **Strict 1 vote = 1 vote:** Every online vote increments by exactly `1`.
+4. **Database Transaction (`BEGIN ... COMMIT`):**
+   - `INSERT INTO votes (...) VALUES (...) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id`.
+   - If duplicate `idempotency_key`, return `200 OK` with current `vote_aggregates` without incrementing.
+   - Atomically increment `vote_aggregates` (`online_votes + 1`, `total_votes + 1`).
+   - Atomically upsert `state_vote_aggregates` (`INSERT ... ON CONFLICT (comparison_id, contestant_id, state_code) DO UPDATE SET total_votes = state_vote_aggregates.total_votes + 1`).
+   - Insert `VOTE_TOTAL_UPDATED` into `outbox_events` (including updated contestant totals and updated state summary).
+   - `COMMIT`.
+5. **Return** `201 Created` with authoritative totals.
+
+### 6.2 Progressive Offline Vote Publication Engine (BullMQ + PostgreSQL)
+- **Field-Collection Workflow (e.g. College / In-Person):** Admin enters collected offline votes (e.g., `500`), optionally selects the **Indian State** where they were collected (or `'UNSPEC'`), sets the duration (e.g., `3 hours`), and selects `RANDOMIZED` (or `UNIFORM` / `CUSTOM`). Over that window, a few votes are released every random few seconds/minutes so the live unified counter and that state's count rise naturally instead of jumping `+500` in one second.
+- **Schedule Generation (at batch creation only):**
+  - `UNIFORM`, `RANDOMIZED`, or `CUSTOM` milestones are converted into concrete `vote_release_events` rows in PostgreSQL whose `vote_increment` sum equals `vote_batches.total_votes` **exactly**. Never regenerate randomized schedules on worker restart.
+- **Worker Execution (`apps/worker`):**
+  - Inside DB transaction: `SELECT ... FROM vote_batches WHERE id = $1 FOR UPDATE` and `SELECT ... FROM vote_release_events WHERE id = $2 FOR UPDATE`.
+  - Skip cleanly if `batch.status !== 'ACTIVE'` or `event.status !== 'PENDING'`.
+  - Compute `delta = Math.min(event.vote_increment, batch.total_votes - batch.published_votes)`.
+  - Update `vote_batches.published_votes += delta` (mark `COMPLETED` if reached `total_votes`).
+  - Mark `vote_release_events.status = 'PROCESSED'`.
+  - Update `vote_aggregates` (`published_offline_votes += delta`, `total_votes += delta`) and `state_vote_aggregates` (for `batch.state_code`).
+  - Insert `outbox_events` row and `COMMIT`.
+- **Lifecycle Controls:**
+  - **Pause / Resume / Accelerate / Cancel:** Cancelling marks `PENDING` events `CANCELLED` and **never** deletes or decrements already published votes.
+- **Redis Restart Recovery:**
+  - On `apps/worker` startup and every 60s, query PostgreSQL for `ACTIVE` batches with `PENDING` `vote_release_events` and re-enqueue missing jobs into BullMQ using `jobId: unique_job_key`.
+
+### 6.3 Time-Bound Closing, Progress Emails & Prize Draw (₹260 Pool)
+1. **Scheduled Closing Job:** When a comparison is published with `voting_ends_at`, schedule a BullMQ delayed job `close-matchup` at `voting_ends_at`. (Also checked by a 60s recovery sweep in `apps/worker`.)
+2. **Closing & Winner Determination (Idempotent Transaction):**
+   - Lock `comparisons` row `FOR UPDATE`. If `closed_processed_at IS NOT NULL`, exit.
+   - Set `voting_status = 'CLOSED'`, `closed_processed_at = now()`.
+   - Determine `winner_contestant_id` from `vote_aggregates` (`ORDER BY total_votes DESC LIMIT 1`).
+   - If `prize_pool_enabled = true`:
+     - Query all distinct `user_id` from `votes` where `comparison_id = $1 AND contestant_id = winner_contestant_id AND user_id IS NOT NULL`, joined with `users` where `email_verified_at IS NOT NULL AND status = 'ACTIVE'`.
+     - Perform a cryptographically fair random shuffle (`crypto.randomInt` Fisher-Yates) and select up to **103 winners**:
+       - Rank 1 -> ₹100
+       - Rank 2 -> ₹50
+       - Rank 3 -> ₹10
+       - Ranks 4..103 -> ₹1 each
+     - Insert into `matchup_prize_winners` with unique `claim_code` (e.g., `WIN-XXXX-XXXX`) and `payout_status = 'UNCLAIMED'`.
+   - Enqueue email jobs into BullMQ `email-notifications` queue:
+     - Winner notification emails (with Claim Code + instructions to contact admin for offline payout).
+     - General result summary emails to all `email_opt_in = true` registered voters who participated in that matchup.
+3. **Mid-Campaign Progress Emails (Optional / Configurable):**
+   - Worker job can send digest/milestone emails (e.g., *"Your pick Goku is leading by 4% with 48 hours left!"*) to `email_opt_in = true` registered voters without blocking the web app.
+
+### 6.4 Commenting & Admin Moderation
+- **Posting:** Only authenticated users (`status = 'ACTIVE'`) can post comments under a comparison.
+- **Automated Guardrails:** Server-side profanity/slur filter + link/spam rate limit runs before insert; flagged comments are either rejected or placed in `PENDING_REVIEW`.
+- **Community Reporting:** Visitors/users can report abusive comments (`comment_reports`).
+- **Admin Moderation Panel (`/admin/moderation`):**
+  - Filter by `PENDING_REVIEW`, reported comments, or recent comments.
+  - One-click **Approve**, **Hide**, **Delete**, or **Suspend User**. Every action logs to `admin_audit_logs`.
+
+### 6.5 Real-Time Updates (`apps/realtime`)
+- Room per comparison: `comparison:{comparisonId}`.
+- Outbox relay polls/listens to `outbox_events`, coalesces bursts within a `150ms` window, and broadcasts latest authoritative `totalVotes` + state summary after DB commit.
+- Clients call `GET /api/v1/comparisons/:id/results` on Socket.IO `reconnect`.
+
+---
+
+## 7. Multilingual & SEO Architecture
+
+- **Dynamic Locale Routing:** `/{locale}/{categorySlug}/{comparisonSlug}` backed by PostgreSQL `languages` table (never hardcoded).
+- **Fallback Chain:** `requestedLocale` -> `fallbackLanguage` -> `defaultLanguage` (never show an empty page; never overwrite `is_manually_edited = true` translations).
+- **RTL Support:** `<html lang={code} dir={direction}>` + Tailwind logical CSS properties.
+- **SEO:** SSR `generateMetadata`, unique localized titles/descriptions, `canonical`, `hreflang` alternates, Open Graph/Twitter cards, JSON-LD (`BreadcrumbList`, `WebPage`), and dynamic `/sitemap.xml`.
+
+---
+
+## 8. REST API Specification (`/api/v1`)
+
+All inputs/queries validated with Zod.
+
+### Public & Authenticated User Endpoints
+- `GET /api/v1/languages`, `GET /api/v1/states` (Indian States/UTs)
+- `GET /api/v1/categories?locale=en`
+- `GET /api/v1/comparisons?locale=en&category=&search=&sort=trending|popular|recent&page=1&limit=20`
+- `GET /api/v1/comparisons/:slug?locale=en` (includes contestants, stats, unified totals, and state-wise breakdown)
+- `GET /api/v1/comparisons/:id/results` (authoritative totals + state breakdown for reconnect sync)
+- `POST /api/v1/comparisons/:id/votes` (`{ contestantId, stateCode, idempotencyKey, captchaToken? }`)
+- `GET /api/v1/comparisons/:id/comments`, `POST /api/v1/comparisons/:id/comments` (auth required), `POST /api/v1/comments/:id/report`
+- `GET /api/v1/profile` & `PATCH /api/v1/profile` (saved `default_state_code`, `email_opt_in`, voting history, prediction accuracy %, won prizes & claim codes)
+
+### Admin & Moderation Endpoints (Server-Side RBAC Protected)
+- `GET /api/v1/admin/overview` (online vs offline vs unified KPIs, active batches, unresolved alerts, pending moderation count)
+- `GET / POST / PATCH /api/v1/admin/languages`, `categories`, `contestants`, `comparisons`
+- `POST /api/v1/admin/uploads/presign`
+- `PUT /api/v1/admin/comparisons/:id/contestants`, `PUT /api/v1/admin/comparisons/:id/translations/:languageId`
+- `POST / GET /api/v1/admin/vote-batches`, `GET /api/v1/admin/vote-batches/:id`, `pause`, `resume`, `accelerate`, `cancel`
+- `GET /api/v1/admin/moderation/comments`, `POST /api/v1/admin/moderation/comments/:id/action` (`approve | hide | delete | suspend_user`)
+- `GET /api/v1/admin/prizes` (list winners, filter by comparison/status), `PATCH /api/v1/admin/prizes/:id` (mark `CONTACTED | PAID | FORFEITED` + `admin_notes`)
+- `GET /api/v1/admin/analytics`, `POST /api/v1/admin/reconciliation/run`
+
+---
+
+## 9. Phased Implementation Plan
+
+Execute strictly in order; verify each phase's exit check before moving on.
+
+1. **Phase 1 — Foundation, Auth & Reference Data**
+   - Initialize `pnpm` + `turborepo` monorepo (`apps/web`, `apps/worker`, `apps/realtime`, `packages/*`).
+   - Create `docker-compose.yml` (PostgreSQL, Redis, MinIO) and `.env.example`.
+   - Implement Drizzle schema + migrations + seed (initial languages, all 36 Indian States/UTs, admin user, sample categories, and the featured launch comparison **Narendra Modi vs Rahul Gandhi** with `CAPTCHA_GUEST` enabled).
+   - Set up Auth.js (registration, email verification, login, RBAC).
+2. **Phase 2 — Content Management & Election-Desk UI Shell**
+   - Implement S3 image uploads, Admin CRUD for Categories, Contestants (with `stats` & `sections`), and Comparisons (with `voting_ends_at`, e.g. `2027-01-05`).
+   - Build the editorial, election-desk public layout (Homepage, Category listing, Comparison detail page with character stat bars).
+3. **Phase 3 — Multilingual Engine & SEO**
+   - Implement Admin Language Manager & Translation Matrix UI.
+   - Implement `[locale]` routing, fallback resolution, RTL support, `hreflang`, JSON-LD, and `sitemap.xml`.
+4. **Phase 4 — Online Voting, Mandatory State Selection & State Analytics**
+   - Implement `POST /api/v1/comparisons/:id/votes` with policy checks, `idempotency_key`, `vote_aggregates` + `state_vote_aggregates` atomic updates, and `outbox_events`.
+   - Build Guest State Selector modal/pill, Registered User 1-click saved state, and the India State-Wise Breakdown chart/map on comparison pages.
+5. **Phase 5 — Real-Time Socket.IO Server**
+   - Implement `apps/realtime` with `@socket.io/redis-adapter`, room isolation, `150ms` coalesced outbox relay, and client reconnect sync.
+6. **Phase 6 — Offline Vote Batch Engine & Worker**
+   - Implement `UNIFORM`, `RANDOMIZED`, `CUSTOM` schedule generators, `vote_release_events` persistence, BullMQ enqueueing, and `apps/worker` idempotent `FOR UPDATE` processor.
+   - Build Admin Batch Creation & Progress UI.
+7. **Phase 7 — Batch Controls, Redis Recovery & Reconciliation**
+   - Implement Pause, Resume, Accelerate, Cancel, startup + 60s Redis recovery sweep, and reconciliation job + alerts.
+8. **Phase 8 — User Perks: Profile, Moderation, Emails & Prize Draw**
+   - Build User Profile (saved state, voting history, prediction accuracy %, prize claim codes).
+   - Build Comments/Debate + profanity filter + Admin Moderation Panel.
+   - Implement `close-matchup` worker job, ₹100/₹50/₹10/100×₹1 random winner draw, BullMQ email notifications, and Admin Prize Payouts tracker.
+9. **Phase 9 — Analytics, Caching, Testing & Production Docker**
+   - Implement `comparison_page_views` analytics, Redis read-through caching, full Dockerfiles, and automated verification of Scenarios A–I.
+
+---
+
+## 10. Future Phase (v2 — Do Not Implement in Initial Build)
+
+- **User-Submitted Matchup Suggestions:** Allow registered users to propose new comparisons (e.g., *"Virat Kohli vs MS Dhoni"*) into an Admin Approval Queue. When approved and published, display *"Suggested by @username"* attribution on the comparison page.
+
+---
+
+## 11. Mandatory Automated Verification Matrix
+
+| Scenario | Test Type | Verification Criteria |
+|---|---|---|
+| **A: Normal online voting** | Integration + E2E | Initial 100 -> 1 online vote with state `MH` -> `online_votes` +1, `total_votes` = 101, `state_vote_aggregates['MH']` +1 |
+| **B: Offline batch** | Integration | Initial 100 -> 200-vote batch -> initial public total stays 100 -> after completion, total = 300 |
+| **C: Combined voting** | Integration | 200-vote batch running + 30 concurrent online votes -> final `total_votes` = 330 |
+| **D: Duplicate job execution** | Worker Unit/Integration | Invoke worker twice with same `releaseEventId` -> votes counted exactly once |
+| **E: Worker restart** | Integration | Restart `apps/worker` mid-batch -> remaining events complete without loss or duplication |
+| **F: Redis restart** | Integration (Docker) | Restart/flush Redis while batch is `ACTIVE` -> worker recovery reconstructs pending BullMQ jobs from Postgres |
+| **G: Concurrent voting** | Concurrency Test | 50+ parallel `POST /votes` requests -> zero lost updates, `COUNT(votes) == vote_aggregates.online_votes` |
+| **H: Batch cancellation** | Integration | 500-vote batch with 200 published -> Cancel -> 200 remain, 300 marked `CANCELLED`, 0 historical rows deleted |
+| **I: Multiple languages** | Playwright E2E | Switch `/en/...` to `/hi/...` -> URL & localized content update, unified vote totals & state stats remain identical |
+| **J: Prize draw & moderation** | Integration | Close matchup at `voting_ends_at` -> deterministic/auditable draw selects verified winner-side voters -> Claim codes generated -> Admin marks `PAID` |
+
+---
+
+## 12. Non-Negotiable Invariants (Never Violate)
+
+1. **Never** use Redis as the permanent database for votes.
+2. **Never** store authoritative vote totals only in the frontend.
+3. **Never** use BullMQ as a replacement for PostgreSQL schedule persistence.
+4. **Never** delay genuine online votes through the scheduled queue.
+5. **Never** allow duplicate processing of offline vote batches or release events.
+6. **Never** regenerate a randomized schedule on worker restart.
+7. **Never** expose administrative endpoints or internal online/offline breakdowns on public pages/APIs.
+8. **Never** hardcode supported languages.
+9. **Never** hardcode comparisons to exactly two contestants in the database schema.
+10. **Never** mix translations into a single language-dependent column.
+11. **Never** lose pending scheduled votes when Redis restarts.
+12. **Never** delete published historical votes when cancelling a batch.
+13. **Never** broadcast a Socket.IO update before its PostgreSQL transaction commits.
+14. **Never** let the client directly submit or modify `totalVotes`.
+15. **Never** record progressively published offline votes in the `votes` (online) table.
+16. **Never** apply vote weight multipliers (strictly 1 vote = 1 vote).
+17. **Never** allow an online vote without a valid `state_code`.
+
+---
+
+## 13. VPS Deployment & Multi-Project Isolation (Docker Compose + Caddy)
+
+Target deployment is an Ubuntu VPS (e.g., Hostinger KVM 8: 8 vCPU / 32 GB RAM) controlled via SSH, hosting multiple independent projects without Coolify/Dokploy overhead:
+
+1. **Isolated Project Stack (`docker-compose.yml`):**
+   - Each project runs its own `postgres`, `redis`, `minio`, `web`, `worker`, and `realtime` containers inside an internal project network (`votingsystem_internal`).
+   - **No host port binding** for PostgreSQL (`5432`), Redis (`6379`), or `web`/`realtime` in production (prevents port conflicts with other projects on the same VPS).
+2. **Shared Caddy Reverse Proxy (`proxy` external Docker network):**
+   - `web` and `realtime` also attach to an external Docker network named `proxy` so a single shared **Caddy** container on the VPS handles automatic HTTPS (`80`/`443`) and routes:
+     - `yourdomain.com` -> `votingsystem-web:3000`
+     - `ws.yourdomain.com` -> `votingsystem-realtime:4000`
+   - Provide a sample `Caddyfile.example` and `README.md` instructions for setting up the `proxy` network, `4GB` swap file (for safe Next.js builds on 8 GB RAM), and SSH deployment commands.

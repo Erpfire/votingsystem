@@ -1,0 +1,1467 @@
+# Project Specification: Multilingual Versus Voting Platform
+
+## 1. Project Overview
+
+Build a modern, multilingual, real-time comparison and voting platform.
+
+The platform allows visitors to compare two or more contestants, characters, products, brands, games, movies, technologies, or other entities.
+
+Examples:
+
+- Goku vs Saitama
+- Naruto vs Ichigo
+- Android vs iOS
+- PlayStation vs Xbox
+- NVIDIA vs AMD
+- Batman vs Superman
+
+Every comparison has its own dedicated page, descriptions, images, specifications, and voting system.
+
+Visitors can vote directly on the website. Administrators can also add votes collected through offline channels.
+
+Both sources contribute to ONE unified public vote count.
+
+Administrators must also be able to schedule the publication of offline vote batches over a specified period. These are previously collected votes being progressively published, not artificially generated votes.
+
+The public website updates vote counts in real time without requiring a page refresh.
+
+### Primary objectives
+
+1. Support multiple languages.
+2. Provide dedicated pages for every comparison.
+3. Support online voting.
+4. Allow administrators to enter offline vote totals.
+5. Support scheduled, progressive publication of offline votes.
+6. Display one unified vote count.
+7. Update results in real time.
+8. Provide a comprehensive administration dashboard.
+9. Maintain accurate vote records and prevent duplicate processing.
+10. Build an SEO-friendly platform that can scale.
+
+---
+
+# 2. Technology Stack
+
+Use the following technology stack unless there is a compelling technical reason to change something.
+
+| Component | Technology | Responsibility |
+|---|---|---|
+| Frontend | Next.js | Public website and admin dashboard |
+| Language | TypeScript | Application development |
+| Styling | Tailwind CSS | Responsive UI |
+| UI components | shadcn/ui | Reusable interface components |
+| Database | PostgreSQL | Permanent data storage |
+| ORM | Prisma or Drizzle | Database access |
+| Queue | BullMQ | Background job processing |
+| Queue storage | Redis | Job queues and scheduling |
+| Real-time communication | Socket.IO | Live voting updates |
+| Validation | Zod | Input validation |
+| Authentication | Auth.js or equivalent | Admin and optional user authentication |
+| Image storage | S3-compatible storage | Product and contestant images |
+| Deployment | Docker | Application deployment |
+
+### Important architectural requirement
+
+BullMQ must run in a separate Node.js worker process.
+
+Do not execute scheduled vote-release jobs inside Next.js request handlers.
+
+The worker must continue functioning even when no visitors are using the website.
+
+PostgreSQL is the source of truth.
+
+Redis is used for job scheduling, queue processing, caching, and real-time infrastructure where appropriate.
+
+Never use Redis as the permanent vote database.
+
+---
+
+# 3. Application Architecture
+
+The application should consist of five major components.
+
+### A. Public frontend
+
+Responsible for:
+
+- Homepage
+- Categories
+- Comparison listings
+- Individual comparison pages
+- Voting interface
+- Live vote counters
+- Search
+- Language selection
+- SEO metadata
+
+### B. Admin dashboard
+
+Responsible for:
+
+- Comparison management
+- Contestant management
+- Translations
+- Offline vote entry
+- Scheduled vote publication
+- Voting management
+- Analytics
+- User management
+- System configuration
+
+### C. Backend API
+
+Responsible for:
+
+- Processing online votes
+- Processing administrative vote batches
+- Retrieving voting results
+- Managing comparisons
+- Authentication and authorization
+- Broadcasting voting updates
+
+### D. Background worker
+
+Responsible for:
+
+- Scheduled vote publication
+- Delayed jobs
+- Retry handling
+- Failed job recovery
+- Batch cancellation
+- Batch rescheduling
+- Queue monitoring
+
+### E. Real-time server
+
+Responsible for:
+
+- Broadcasting updated vote counts
+- Managing comparison-specific subscriptions
+- Handling visitor connections
+- Delivering updates to connected clients
+
+Suggested architecture:
+
+    Visitors
+       |
+       v
+    Next.js Frontend
+       |
+       v
+    Backend API
+       |
+       +---------------- PostgreSQL
+       |
+       +---------------- Redis
+                              |
+                              v
+                          BullMQ
+                              |
+                              v
+                         Node Worker
+                              |
+                              v
+                         PostgreSQL
+                              |
+                              v
+                         Socket.IO
+                              |
+                              v
+                       Connected Visitors
+
+---
+
+# 4. Public Website
+
+## 4.1 Homepage
+
+Create a modern homepage featuring:
+
+- Featured comparisons
+- Trending comparisons
+- Most popular comparisons
+- Recently created comparisons
+- Categories
+- Search functionality
+- Language selector
+
+Example:
+
+Goku vs Saitama
+
+Naruto vs Ichigo
+
+Batman vs Superman
+
+Android vs iOS
+
+Each comparison should have a dedicated URL.
+
+## 4.2 Comparison pages
+
+Every comparison must have its own dedicated page.
+
+Example:
+
+`/en/anime/goku-vs-saitama`
+
+A comparison page should contain:
+
+### Comparison header
+
+Display both contestants side by side.
+
+Each contestant should have:
+
+- Main image
+- Name
+- Short introduction
+- Voting button
+- Current vote count
+
+### Voting section
+
+Display one unified count for each contestant.
+
+Example:
+
+Goku: 12,500 votes
+
+Saitama: 10,200 votes
+
+The count should update in real time.
+
+Include a visual representation of the voting percentage.
+
+Example:
+
+Goku: 55%
+
+Saitama: 45%
+
+Percentages must be calculated from the current unified totals.
+
+Do not create separate public counters for online and offline voting.
+
+### Dedicated descriptions
+
+Every contestant should have a detailed description.
+
+For an anime comparison, possible sections include:
+
+- Character introduction
+- Background
+- Abilities
+- Powers
+- Strengths
+- Weaknesses
+- Achievements
+- Other relevant information
+
+For product comparisons, sections could include:
+
+- Product introduction
+- Specifications
+- Features
+- Performance
+- Advantages
+- Disadvantages
+
+The content structure should be flexible enough to support different comparison categories.
+
+### Additional features
+
+- Share comparison
+- Copy URL
+- Related comparisons
+- Breadcrumb navigation
+- Category navigation
+- Social sharing metadata
+
+---
+
+# 5. Multilingual System
+
+Multilingual support is a core requirement, not an optional feature.
+
+The platform should support adding languages without modifying the application architecture.
+
+Initial languages may include:
+
+- English
+- Hindi
+- Bengali
+- Tamil
+- Telugu
+- Marathi
+- Gujarati
+- Kannada
+- Malayalam
+
+The system must support adding more languages later.
+
+## 5.1 URL structure
+
+Use language-specific URLs.
+
+Examples:
+
+`/en/anime/goku-vs-saitama`
+
+`/hi/anime/goku-vs-saitama`
+
+`/bn/anime/goku-vs-saitama`
+
+## 5.2 Translation architecture
+
+Do not store all translated content in a single text field.
+
+Use separate translation records.
+
+Every comparison should support:
+
+- Translated title
+- Translated description
+- Translated slug
+- Translated SEO title
+- Translated SEO description
+
+Every contestant should support:
+
+- Translated name
+- Translated introduction
+- Translated detailed description
+- Translated specifications where applicable
+
+## 5.3 Language management
+
+The administrator must be able to:
+
+1. Add a language.
+2. Enable or disable a language.
+3. Edit translated content.
+4. Set a default language.
+5. Set fallback language.
+6. Manage language-specific SEO metadata.
+
+Never automatically overwrite manually edited translations.
+
+Machine translation can be offered as an optional assistance feature, but administrators must retain control over the final content.
+
+## 5.4 Technical requirements
+
+Implement:
+
+- Locale-aware routing.
+- `hreflang` metadata.
+- Localized metadata.
+- Localized slugs.
+- Language-aware sitemap.
+- UTF-8 support.
+- Proper font rendering.
+- RTL layout support for future languages such as Arabic.
+
+If a translation is unavailable, fall back to the default language rather than displaying an empty page.
+
+---
+
+# 6. Voting System
+
+This is one of the most important components.
+
+The system must maintain one unified vote count for each contestant within a comparison.
+
+There are two ways votes enter the system.
+
+## 6.1 Online voting
+
+Visitors can vote directly on the website.
+
+Example:
+
+A visitor opens Goku vs Saitama.
+
+They select Goku.
+
+The backend:
+
+1. Validates the request.
+2. Checks voting eligibility.
+3. Records the vote in PostgreSQL.
+4. Updates the aggregate count.
+5. Broadcasts the updated count through Socket.IO.
+
+The vote should become visible immediately.
+
+Do not send online votes through the scheduled vote-release queue.
+
+Online voting must always be immediate.
+
+## 6.2 Administrative offline voting
+
+Administrators can enter previously collected offline votes.
+
+Example:
+
+Comparison: Goku vs Saitama
+
+Contestant: Goku
+
+Offline votes collected: 500
+
+Publication method: Scheduled
+
+Publication duration: 2 hours
+
+The system records the batch.
+
+Initially, none of those 500 votes are added to the public count.
+
+The background worker gradually publishes the batch.
+
+When all 500 votes have been published, the unified counter increases by exactly 500.
+
+## 6.3 Unified counter
+
+This is a strict requirement.
+
+The public website must never display separate online and offline voting totals.
+
+Internally, the backend maintains the necessary records.
+
+Public total:
+
+`Total votes = Online votes + Published offline votes`
+
+Example:
+
+Online votes: 500
+
+Offline votes collected: 200
+
+Offline votes published: 200
+
+Public count:
+
+**700 votes**
+
+The public interface displays only:
+
+**700 votes**
+
+The backend must preserve the distinction for auditing and reporting.
+
+## 6.4 Voting configuration
+
+Voting restrictions should be configurable per comparison.
+
+Possible policies:
+
+- One vote per authenticated account.
+- One vote per visitor session.
+- One vote per configured time interval.
+- Multiple votes with rate limits.
+- CAPTCHA-protected guest voting.
+
+Do not hardcode the voting policy.
+
+Make it configurable through the admin dashboard.
+
+Implement abuse prevention without unnecessarily collecting personal information.
+
+---
+
+# 7. Progressive Offline Vote Publication Engine
+
+This is a particularly important feature.
+
+Use BullMQ with Redis.
+
+The administrator should be able to enter a vote batch and specify how it should be published.
+
+## 7.1 Creating a batch
+
+Example:
+
+Comparison: Goku vs Saitama
+
+Contestant: Goku
+
+Offline votes: 500
+
+Duration: 2 hours
+
+Publication pattern: Randomized
+
+The backend creates a vote batch.
+
+Store:
+
+- Batch ID
+- Comparison ID
+- Contestant ID
+- Total batch votes
+- Published votes
+- Remaining votes
+- Start time
+- End time
+- Publication pattern
+- Batch status
+- Created by
+- Creation timestamp
+
+## 7.2 Publication patterns
+
+Support three publication patterns.
+
+### Uniform
+
+Votes are published at a consistent rate.
+
+Example:
+
+500 votes over 2 hours.
+
+### Randomized
+
+Votes are published in varying quantities at irregular intervals.
+
+Example:
+
+- 3 votes
+- 8 votes
+- 2 votes
+- 15 votes
+- 5 votes
+
+The actual schedule must always sum to the exact batch total.
+
+### Custom schedule
+
+Allow administrators to define publication milestones.
+
+Example:
+
+| Time | Cumulative published votes |
+|---|---:|
+| 15 minutes | 50 |
+| 30 minutes | 100 |
+| 60 minutes | 250 |
+| 90 minutes | 400 |
+| 120 minutes | 500 |
+
+These are examples of publication schedules, not new voter submissions.
+
+## 7.3 Scheduling implementation
+
+Use BullMQ delayed jobs or scheduled jobs.
+
+Recommended approach:
+
+1. Administrator creates a batch.
+2. Backend validates the batch.
+3. Backend creates the publication schedule.
+4. The schedule is persisted in PostgreSQL.
+5. BullMQ receives the corresponding jobs.
+6. Worker processes jobs when their scheduled time arrives.
+7. Worker updates the published count.
+8. Socket.IO broadcasts the updated unified total.
+
+Important:
+
+Do not rely exclusively on Redis to remember the schedule.
+
+PostgreSQL must retain enough information to reconstruct pending jobs after a Redis restart.
+
+## 7.4 Batch management
+
+Admin dashboard should support:
+
+- Create batch
+- View batch progress
+- Pause batch
+- Resume batch
+- Accelerate publication
+- Reschedule remaining votes
+- Cancel unpublished votes
+- View publication history
+
+Never allow a completed batch to be processed again.
+
+## 7.5 Critical concurrency requirements
+
+The worker must be idempotent.
+
+If the same BullMQ job executes twice, votes must not be counted twice.
+
+Use database transactions and unique job or event identifiers.
+
+The worker must calculate the number of newly publishable votes rather than blindly adding the original batch amount.
+
+For example:
+
+Batch total: 500
+
+Already published: 250
+
+Next scheduled target: 300
+
+Only 50 additional votes should be added.
+
+The database transaction must:
+
+1. Lock or safely update the relevant batch.
+2. Check whether the release event was already processed.
+3. Calculate the new delta.
+4. Update the batch's published count.
+5. Update the aggregate vote count.
+6. Record the release event.
+7. Commit everything atomically.
+
+This prevents duplicate publication and inconsistent totals.
+
+---
+
+# 8. Real-Time Voting Updates
+
+Use Socket.IO.
+
+Every comparison should have its own real-time channel or room.
+
+Example:
+
+`comparison:goku-vs-saitama`
+
+When a visitor votes:
+
+1. API records the vote.
+2. PostgreSQL updates the aggregate.
+3. Socket.IO broadcasts the new count.
+4. All visitors viewing that comparison receive the update.
+
+The same process applies when the background worker publishes offline votes.
+
+## 8.1 Update payload
+
+Example:
+
+{
+  "comparisonId": "123",
+  "contestantId": "456",
+  "totalVotes": 12700,
+  "updatedAt": "2026-12-01T18:30:00Z"
+}
+
+The frontend should update the relevant counter without reloading the page.
+
+## 8.2 Important requirements
+
+- Do not broadcast before the database transaction commits.
+- Do not trust frontend vote totals.
+- Do not let visitors modify counters.
+- Reconnect clients must fetch the latest authoritative totals.
+- Use a transactional outbox or another reliable event-delivery mechanism to avoid losing broadcasts after successful database updates.
+- Consider batching high-frequency updates to prevent excessive WebSocket traffic.
+
+---
+
+# 9. Database Design
+
+Use PostgreSQL.
+
+The schema should be normalized and designed for future expansion.
+
+Suggested tables:
+
+## 9.1 users
+
+Stores user information where authentication is enabled.
+
+Fields:
+
+- id
+- email
+- password_hash or external_auth_id
+- role
+- status
+- created_at
+- updated_at
+
+## 9.2 languages
+
+Stores supported languages.
+
+Fields:
+
+- id
+- code
+- name
+- is_default
+- is_enabled
+
+## 9.3 categories
+
+Stores comparison categories.
+
+Examples:
+
+- Anime
+- Gaming
+- Technology
+- Movies
+- Sports
+
+Fields:
+
+- id
+- parent_id
+- slug
+- status
+- created_at
+
+Category translations should be stored separately.
+
+## 9.4 comparisons
+
+Stores comparison information.
+
+Fields:
+
+- id
+- category_id
+- status
+- voting_status
+- voting_policy
+- created_at
+- updated_at
+- published_at
+
+## 9.5 comparison_translations
+
+Fields:
+
+- id
+- comparison_id
+- language_id
+- title
+- slug
+- description
+- seo_title
+- seo_description
+
+Create a unique constraint on comparison_id and language_id.
+
+## 9.6 contestants
+
+Stores the entities being compared.
+
+Fields:
+
+- id
+- image_url
+- status
+- created_at
+- updated_at
+
+## 9.7 contestant_translations
+
+Fields:
+
+- id
+- contestant_id
+- language_id
+- name
+- introduction
+- description
+- specifications
+- seo_title
+- seo_description
+
+## 9.8 comparison_contestants
+
+Connects contestants to comparisons.
+
+Fields:
+
+- id
+- comparison_id
+- contestant_id
+- display_order
+
+This design should support two contestants initially, while allowing additional contestants later.
+
+## 9.9 votes
+
+Stores individual online votes.
+
+Fields:
+
+- id
+- comparison_id
+- contestant_id
+- user_id (nullable)
+- voter_token_hash (nullable)
+- idempotency_key
+- created_at
+
+Apply the voting policy through appropriate database constraints and backend validation.
+
+## 9.10 vote_batches
+
+Stores administrative offline vote batches.
+
+Fields:
+
+- id
+- comparison_id
+- contestant_id
+- total_votes
+- published_votes
+- status
+- schedule_type
+- start_at
+- end_at
+- created_by
+- created_at
+- updated_at
+
+## 9.11 vote_release_events
+
+Stores individual scheduled publication events.
+
+Fields:
+
+- id
+- batch_id
+- scheduled_at
+- vote_increment
+- status
+- processed_at
+- unique_job_key
+
+## 9.12 vote_aggregates
+
+Stores the unified vote totals.
+
+Fields:
+
+- comparison_id
+- contestant_id
+- online_votes
+- published_offline_votes
+- total_votes
+- updated_at
+
+The public API should return total_votes.
+
+The separate internal fields exist for accounting and reconciliation, not for separate public counters.
+
+## 9.13 admin_audit_logs
+
+Stores administrative actions.
+
+Fields:
+
+- id
+- admin_id
+- action
+- entity_type
+- entity_id
+- old_value
+- new_value
+- created_at
+
+## 9.14 outbox_events
+
+Stores pending real-time notifications.
+
+Fields:
+
+- id
+- event_type
+- payload
+- created_at
+- published_at
+- status
+
+Use appropriate foreign keys, indexes, unique constraints and database transactions.
+
+---
+
+# 10. Admin Dashboard
+
+The administration panel should be comprehensive.
+
+## 10.1 Dashboard overview
+
+Display:
+
+- Total comparisons
+- Total contestants
+- Total recorded online votes
+- Total published offline votes
+- Total unified votes
+- Active comparisons
+- Scheduled vote batches
+- Pending publication jobs
+- Recent administrative activity
+
+These are administrative analytics. The public website still displays unified totals only.
+
+## 10.2 Comparison management
+
+Administrators can:
+
+- Create comparisons
+- Edit comparisons
+- Delete or archive comparisons
+- Publish or unpublish comparisons
+- Select categories
+- Add contestants
+- Reorder contestants
+- Enable or disable voting
+- Set voting start and end dates
+
+## 10.3 Contestant management
+
+Administrators can:
+
+- Create contestants
+- Upload images
+- Edit descriptions
+- Add specifications
+- Manage translations
+- Reuse existing contestants in other comparisons
+
+## 10.4 Translation management
+
+Provide a language-based editing interface.
+
+An administrator should be able to select a comparison and edit its content in every enabled language.
+
+Clearly indicate missing translations.
+
+## 10.5 Vote management
+
+Provide:
+
+- Manual vote entry
+- Vote batch creation
+- Publication scheduling
+- Batch progress
+- Pause and resume
+- Acceleration
+- Cancellation
+- Batch history
+- Vote reconciliation
+
+Manual administrative changes must require authorization and generate audit records.
+
+## 10.6 Analytics
+
+Provide reports for:
+
+- Most popular comparisons
+- Most voted contestants
+- Voting activity over time
+- Online vote history
+- Offline batch history
+- Publication progress
+- Voting activity by category
+- Language-specific page traffic
+
+Do not confuse page views with actual votes.
+
+---
+
+# 11. API Design
+
+Use versioned REST APIs.
+
+Suggested endpoints:
+
+### Public APIs
+
+GET `/api/v1/comparisons`
+
+GET `/api/v1/comparisons/:slug`
+
+GET `/api/v1/comparisons/:id/results`
+
+GET `/api/v1/categories`
+
+GET `/api/v1/languages`
+
+POST `/api/v1/comparisons/:id/votes`
+
+### Admin APIs
+
+POST `/api/v1/admin/comparisons`
+
+PATCH `/api/v1/admin/comparisons/:id`
+
+DELETE `/api/v1/admin/comparisons/:id`
+
+POST `/api/v1/admin/comparisons/:id/contestants`
+
+POST `/api/v1/admin/vote-batches`
+
+GET `/api/v1/admin/vote-batches`
+
+GET `/api/v1/admin/vote-batches/:id`
+
+POST `/api/v1/admin/vote-batches/:id/pause`
+
+POST `/api/v1/admin/vote-batches/:id/resume`
+
+POST `/api/v1/admin/vote-batches/:id/accelerate`
+
+POST `/api/v1/admin/vote-batches/:id/cancel`
+
+Use Zod validation for all request bodies and query parameters.
+
+Validate permissions on the server.
+
+Never rely on frontend authorization.
+
+---
+
+# 12. Security and Reliability
+
+Security is important because voting totals must remain accurate.
+
+Implement:
+
+1. Secure admin authentication.
+2. Role-based access control.
+3. Password hashing.
+4. CSRF protection where applicable.
+5. API rate limiting.
+6. Input validation.
+7. SQL injection protection through parameterized queries or ORM operations.
+8. Secure image uploads.
+9. CAPTCHA or equivalent abuse prevention where necessary.
+10. HTTPS.
+11. Audit logging.
+12. Database backups.
+13. Redis authentication and network restrictions.
+14. Secure environment variables.
+15. Idempotent vote processing.
+16. Idempotent background jobs.
+
+### Vote integrity
+
+The backend must be the only authority for vote totals.
+
+A visitor must never be able to submit a request such as:
+
+`totalVotes = 100000`
+
+and directly change the public counter.
+
+Only validated online votes and authorized administrative batch publication events can change the total.
+
+### Data reconciliation
+
+Create a reconciliation mechanism that compares:
+
+Online vote records + published offline batch totals = unified aggregate.
+
+If any discrepancy occurs, generate an administrative alert.
+
+Do not silently overwrite historical records.
+
+---
+
+# 13. Performance and Scalability
+
+Design for increasing traffic.
+
+Important considerations:
+
+- Database indexes on comparison_id and contestant_id.
+- Efficient aggregate queries.
+- Redis caching for popular comparisons.
+- CDN for static images.
+- Pagination for comparison listings.
+- Lazy loading for images.
+- WebSocket room isolation.
+- Connection management.
+- Database connection pooling.
+- Background processing for expensive operations.
+
+Do not broadcast every database change independently if the website is receiving a large volume of votes.
+
+Batch real-time updates when necessary.
+
+The database remains authoritative even if a WebSocket update is delayed.
+
+---
+
+# 14. SEO Requirements
+
+SEO is particularly important because every comparison is an independent content page.
+
+Implement:
+
+- Server-side rendering.
+- Unique title for every comparison.
+- Unique meta description.
+- Canonical URLs.
+- Language-specific URLs.
+- Hreflang tags.
+- XML sitemap.
+- Open Graph metadata.
+- Twitter/X metadata.
+- Breadcrumbs.
+- Structured data where appropriate.
+- Human-readable URLs.
+- Internal links between related comparisons.
+
+Avoid generating empty or duplicate translated pages.
+
+Only publish translated URLs when the relevant content is available or provide an appropriate fallback.
+
+---
+
+# 15. Suggested Project Structure
+
+Use a maintainable monorepo or similarly organized repository.
+
+Example:
+
+    project/
+    |
+    +-- apps/
+    |   |
+    |   +-- web/
+    |   |   +-- app/
+    |   |   +-- components/
+    |   |   +-- features/
+    |   |   +-- hooks/
+    |   |   +-- lib/
+    |   |
+    |   +-- worker/
+    |   |   +-- jobs/
+    |   |   +-- processors/
+    |   |   +-- queues/
+    |   |   +-- services/
+    |   |
+    |   +-- realtime/
+    |       +-- sockets/
+    |       +-- rooms/
+    |       +-- events/
+    |
+    +-- packages/
+    |   |
+    |   +-- database/
+    |   +-- shared/
+    |   +-- validation/
+    |   +-- i18n/
+    |
+    +-- docker/
+    |
+    +-- docs/
+    |
+    +-- docker-compose.yml
+    +-- package.json
+
+This is a suggested structure, not a requirement to split every service into a separate deployment.
+
+Keep the system simple initially.
+
+---
+
+# 16. Development Phases
+
+Do not attempt to implement everything simultaneously.
+
+Develop the application in phases.
+
+## Phase 1: Foundation
+
+- Initialize Next.js and TypeScript.
+- Configure PostgreSQL.
+- Configure ORM.
+- Configure Redis.
+- Set up Docker.
+- Implement database migrations.
+- Implement admin authentication.
+- Establish project structure.
+
+Deliverable: Working application foundation.
+
+## Phase 2: Comparison Management
+
+- Create categories.
+- Create comparisons.
+- Create contestants.
+- Upload images.
+- Create descriptions.
+- Implement comparison-contestant relationships.
+- Build admin CRUD interfaces.
+
+Deliverable: Administrators can create and publish comparisons.
+
+## Phase 3: Multilingual Support
+
+- Implement locale routing.
+- Create translation tables.
+- Implement language switching.
+- Create translation management interface.
+- Add fallback handling.
+- Implement multilingual SEO.
+
+Deliverable: Fully functional multilingual comparison pages.
+
+## Phase 4: Online Voting
+
+- Implement voting API.
+- Implement configurable voting policies.
+- Record votes.
+- Prevent duplicate requests.
+- Implement aggregate counters.
+- Build voting interface.
+
+Deliverable: Visitors can vote successfully.
+
+## Phase 5: Real-Time Updates
+
+- Set up Socket.IO.
+- Create comparison-specific rooms.
+- Broadcast committed vote updates.
+- Update frontend counters.
+- Implement reconnect handling.
+- Test concurrent visitors.
+
+Deliverable: Voting results update live.
+
+## Phase 6: Offline Vote Management
+
+- Create vote batch functionality.
+- Build admin batch creation interface.
+- Support uniform publication.
+- Support randomized publication.
+- Support custom schedules.
+- Create BullMQ queues.
+- Implement separate worker process.
+- Implement idempotency.
+- Implement database transactions.
+
+Deliverable: Administrators can add offline vote batches and progressively publish them.
+
+## Phase 7: Scheduler Management
+
+- Pause jobs.
+- Resume jobs.
+- Accelerate publication.
+- Cancel unpublished votes.
+- Recover pending jobs after Redis restart.
+- Monitor failed jobs.
+- Reconcile batch totals.
+
+Deliverable: Reliable scheduled vote publication.
+
+## Phase 8: Analytics and Optimization
+
+- Build admin analytics.
+- Add reporting.
+- Add caching.
+- Optimize database queries.
+- Implement pagination.
+- Optimize image delivery.
+
+Deliverable: Production-ready platform.
+
+## Phase 9: Testing and Deployment
+
+- Unit testing.
+- Integration testing.
+- API testing.
+- Worker testing.
+- Concurrent voting tests.
+- Duplicate job tests.
+- Redis restart tests.
+- Database recovery tests.
+- Security testing.
+- Production deployment.
+
+Deliverable: Deployed application.
+
+---
+
+# 17. Mandatory Testing Scenarios
+
+The coding agent must test these scenarios.
+
+### Scenario A: Normal online voting
+
+Initial count: 100.
+
+A visitor votes for Goku.
+
+Expected count: 101.
+
+### Scenario B: Offline batch
+
+Initial count: 100.
+
+Admin enters 200 offline votes.
+
+Expected initial public count: 100.
+
+After complete publication: 300.
+
+### Scenario C: Combined voting
+
+Initial count: 100.
+
+Admin schedules 200 offline votes.
+
+During publication, 30 online votes arrive.
+
+After all offline votes are published:
+
+Expected count: 330.
+
+### Scenario D: Duplicate job execution
+
+A release job executes twice.
+
+Expected result: The batch votes are counted only once.
+
+### Scenario E: Worker restart
+
+A batch is halfway through publication.
+
+The worker restarts.
+
+Expected result: Publication resumes from the correct position without losing or duplicating votes.
+
+### Scenario F: Redis restart
+
+Redis is restarted while batches are pending.
+
+Expected result: The application reconstructs pending jobs from PostgreSQL.
+
+### Scenario G: Concurrent voting
+
+Multiple visitors vote simultaneously.
+
+Expected result: No lost updates, duplicate processing or inconsistent aggregate totals.
+
+### Scenario H: Batch cancellation
+
+A batch has 500 votes.
+
+Only 200 have been published.
+
+The administrator cancels the batch.
+
+Expected result:
+
+- 200 already published votes remain.
+- 300 unpublished votes are cancelled.
+- No historical vote records are deleted.
+
+### Scenario I: Multiple languages
+
+A visitor opens the English comparison page.
+
+They switch to Hindi.
+
+Expected result:
+
+- The URL changes to the Hindi version.
+- Titles and descriptions change.
+- Vote totals remain identical.
+- Voting functionality remains unchanged.
+
+---
+
+# 18. Important Development Rules
+
+The following requirements must not be violated.
+
+1. Never use Redis as the permanent database for votes.
+2. Never store authoritative vote totals only in the frontend.
+3. Never use BullMQ as a replacement for PostgreSQL.
+4. Never delay genuine online votes.
+5. Never allow duplicate processing of offline vote batches.
+6. Never regenerate a randomized schedule on every worker restart.
+7. Never expose administrative functionality to public users.
+8. Never hardcode the supported languages.
+9. Never hardcode the comparison to exactly two contestants at the database level.
+10. Never mix translations into a single language-dependent field.
+11. Never lose pending scheduled votes when Redis restarts.
+12. Never delete published historical votes when cancelling a batch.
+13. Never broadcast an update before its database transaction commits.
+14. Never let the client directly modify vote totals.
+15. Never represent progressively published offline votes as newly cast online votes.
+
+---
+
+# 19. Final Expected Product
+
+The finished application should behave as follows:
+
+A visitor opens:
+
+`/en/anime/goku-vs-saitama`
+
+They see Goku and Saitama with their images and detailed descriptions.
+
+They can vote for either contestant.
+
+Their vote is recorded immediately.
+
+The displayed count updates in real time for everyone viewing that comparison.
+
+Meanwhile, an administrator can enter 500 previously collected offline votes for Goku.
+
+The administrator chooses a two-hour publication schedule.
+
+The BullMQ worker progressively publishes those votes.
+
+The public counter increases as publication progresses.
+
+The visitor sees one unified count throughout the process.
+
+The same comparison is available in every enabled language.
+
+Administrators can manage the entire platform through a dedicated dashboard.
+
+The application maintains accurate records, reliable background processing, and a consistent voting total.
+
+---
+
+# 20. Instructions to the AI Coding Agent
+
+You are responsible for designing and implementing this project.
+
+Follow these instructions:
+
+1. First inspect the project directory and existing codebase.
+2. Do not overwrite existing functionality without understanding it.
+3. Produce a technical implementation plan before writing substantial code.
+4. Define the database schema and relationships first.
+5. Explain the voting and offline batch publication architecture.
+6. Implement the project incrementally, following the development phases.
+7. Use TypeScript throughout.
+8. Write maintainable, modular code.
+9. Add proper error handling.
+10. Include database migrations.
+11. Include environment variable documentation.
+12. Include Docker configuration.
+13. Write tests for critical voting and scheduling operations.
+14. Document how to run the application and worker independently.
+15. Do not implement fake functionality or placeholder buttons and claim they are complete.
+16. Do not skip reliability testing for BullMQ and Redis.
+17. Keep the public vote count unified.
+18. Preserve the distinction between actual online votes and administrator-entered offline vote batches internally.
+
+Before declaring the project complete, verify all mandatory testing scenarios.
+
+**Priority:** Data correctness, vote integrity, reliable scheduled publication, multilingual content, and real-time performance.
+
+Build a reliable platform first. Optimize and add advanced features afterward.
