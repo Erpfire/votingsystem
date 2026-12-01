@@ -18,3 +18,5 @@ export * from './foundation'
 export * from './schema'
 
 export * from './content'
+
+export * from './localization'

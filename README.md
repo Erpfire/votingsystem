@@ -72,3 +72,12 @@ allow the web origin to send PUT requests with a Content-Type header.
 Seeded candidate biographies and term counts come from the Digital Sansad
 profiles for [Narendra Modi](https://sansad.in/ls/members/biographyM/4589)
 and [Rahul Gandhi](https://sansad.in/ls/members/biographyM/4074).
+
+## Languages and search
+
+Public matchup URLs include the language, category, and localized matchup slug.
+Open **Admin → Languages** to enable a language and set the default and fallback.
+Use **Admin → Translations** to translate categories, profiles, and matchups.
+English and Hindi interface copy ships with the application. New languages use
+English interface labels until their dictionaries are added, and use the configured
+fallback for missing content. The sitemap indexes published localized URLs.

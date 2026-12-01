@@ -138,3 +138,8 @@ input:not([type="checkbox"], [type="radio"]), textarea, select { max-inline-size
 
 .context-heading { display: grid; grid-template-columns: 1fr minmax(7rem, 30%); align-items: end; gap: .7rem; }
 .context-heading img { inline-size: 100%; aspect-ratio: 2.4; block-size: auto; object-fit: cover; border-block-end: .22rem solid var(--green); }
+
+.language-links { display: flex; justify-content: end; flex-wrap: wrap; gap: .5rem; margin-block-end: .75rem; font-size: .89rem; }
+.language-links a { padding: .3rem .58rem; border: 1px solid var(--line); border-radius: .25rem; background: var(--surface); }
+.language-links [aria-current="page"] { font-weight: 700; border-color: var(--green); color: var(--green); }
+[lang="hi"] h1, [lang="hi"] h2, [lang="hi"] h3 { line-height: 1.15; letter-spacing: 0; }

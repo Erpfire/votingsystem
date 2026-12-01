@@ -19,6 +19,8 @@ export default async function Admin() {
         <Link className="button" href="/admin/categories">Categories</Link>
         <Link className="button" href="/admin/contestants">Contestants</Link>
         <Link className="button" href="/admin/comparisons">Matchups</Link>
+        {account.role !== 'EDITOR' && <Link className="button" href="/admin/languages">Languages</Link>}
+        <Link className="button" href="/admin/translations">Translations</Link>
       </nav>
       <p className="account-note"><Link href="/account">Your account</Link></p>
     </section>
