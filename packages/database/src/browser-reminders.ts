@@ -1,3 +1,4 @@
+import { inPublishedPolitics } from './political-catalog'
 import { and, asc, eq, gt, isNull, lt, lte, or } from 'drizzle-orm'
 import type { PushSubscriptionInput } from '@voting/validation'
 import type { Transaction } from './content'
@@ -30,7 +31,7 @@ export async function claimPushReminders(db: ReminderStore, now = new Date()) {
   if (local.getUTCHours() < 9) return []
   const [open] = await db.select({ id: comparisons.id }).from(comparisons)
     .innerJoin(categories, eq(categories.id, comparisons.categoryId))
-    .where(and(eq(comparisons.status, 'PUBLISHED'), eq(categories.status, 'PUBLISHED'),
+    .where(and(eq(comparisons.status, 'PUBLISHED'), inPublishedPolitics(categories.id),
       eq(comparisons.votingStatus, 'OPEN'), lte(comparisons.votingStartsAt, now), gt(comparisons.votingEndsAt, now)))
     .limit(1)
   if (!open) return []

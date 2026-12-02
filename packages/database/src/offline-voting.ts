@@ -1,3 +1,4 @@
+import { inPublishedPolitics } from './political-catalog'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { planReleaseSchedule } from '@voting/shared'
 import type { BatchInput } from '@voting/validation'
@@ -50,7 +51,7 @@ export function createVoteBatch(db: Database, input: BatchInput, actorId: string
       throw new ContentConflict('Choose a published matchup that can still accept collected votes.')
     }
     const [category] = await tx.select({ status: categories.status }).from(categories)
-      .where(eq(categories.id, match.categoryId)).for('share')
+      .where(and(eq(categories.id, match.categoryId), inPublishedPolitics(categories.id))).for('share')
     if (category?.status !== 'PUBLISHED' || input.startAt < match.votingStartsAt || input.endAt > match.votingEndsAt ||
         input.endAt <= new Date()) {
       throw new ContentConflict('The release window must finish in the future and fit inside the matchup’s voting window.')

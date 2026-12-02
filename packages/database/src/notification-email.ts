@@ -1,3 +1,4 @@
+import { inPublishedPolitics } from './political-catalog'
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Database } from './index'
 import { comparisons, notificationEmails, users } from './schema'
@@ -42,7 +43,7 @@ export async function collectDailyReminders(db: Database, now = new Date()) {
   }).formatToParts(now).map(({ type, value }) => [type, value]))
   if (Number(parts.hour) < 9) return
   const available = await db.query.comparisons.findFirst({ where: and(
-    eq(comparisons.status, 'PUBLISHED'), eq(comparisons.votingStatus, 'OPEN'),
+    eq(comparisons.status, 'PUBLISHED'), eq(comparisons.votingStatus, 'OPEN'), inPublishedPolitics(comparisons.categoryId),
     sql`${comparisons.votingStartsAt} <= ${now.toISOString()}::timestamptz AND ${comparisons.votingEndsAt} >= ${now.toISOString()}::timestamptz`,
   ) })
   if (!available) return

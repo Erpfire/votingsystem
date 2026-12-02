@@ -1,3 +1,4 @@
+import { stateName } from '@voting/i18n'
 import { pollIsOpen, selectStates, visitorVote, voteProfile, type PublicComparison } from '@voting/database'
 import { getCurrentAccount } from '@/lib/auth'
 import { getDatabase } from '@/lib/database'
@@ -22,6 +23,8 @@ export async function VotingDeskPoll({ match, locale, details, friendPick }: {
   const status = pollIsOpen(match, now) ? 'open' : match.votingStatus === 'PAUSED' ? 'paused'
     : match.votingStatus === 'SCHEDULED' || match.votingStartsAt > now ? 'scheduled' : 'closed'
 
-  return <VotingPanel key={match.id} match={match} locale={locale} states={states} initialResults={results} initialChoice={prior}
+  const localizedStates = states.map((item) => ({ ...item, name: stateName(locale, item.code, item.name) }))
+  localizedStates.sort((a, b) => a.name.localeCompare(b.name, locale))
+  return <VotingPanel key={match.id} match={match} locale={locale} states={localizedStates} initialResults={results} initialChoice={prior}
     realtimeEndpoint={realtimeUrl()} defaultState={profile?.defaultStateCode} signedIn={Boolean(account)} status={status} details={details} friendPick={friendPick} />
 }

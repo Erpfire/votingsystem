@@ -1,3 +1,4 @@
+import { inPublishedPolitics, politicsCategoryId } from './political-catalog'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { CategoryInput, ComparisonInput, ContestantInput } from '@voting/validation'
 import type { Database } from './index'
@@ -35,10 +36,14 @@ async function audit(tx: Transaction, actorId: string, kind: ContentKind, id: st
 export function saveCategory(db: Database, input: CategoryInput, context: Context, imageKey?: string) {
   return db.transaction(async (tx) => {
     const { actorId, languageId, id } = context
-    const { parentId, status, sortOrder, name, slug, description } = input
+    const { status, sortOrder, name, slug, description } = input
+    const parentId = input.parentId ?? (status === 'PUBLISHED' && id !== politicsCategoryId ? politicsCategoryId : null)
+    if (id === politicsCategoryId && (parentId || status !== 'PUBLISHED')) {
+      throw new ContentConflict('Keep Politics published as the root category.')
+    }
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('voting-category-tree'))`)
     const translation = { name, slug, description }
     if (parentId && id) {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('voting-category-tree'))`)
       let ancestor: string | null = parentId
       const visited = new Set([id])
       while (ancestor) {
@@ -50,6 +55,9 @@ export function saveCategory(db: Database, input: CategoryInput, context: Contex
         ancestor = row?.parentId ?? null
       }
     }
+    if (status === 'PUBLISHED' && parentId && !await tx.query.categories.findFirst({
+      where: and(eq(categories.id, parentId), inPublishedPolitics(categories.id)),
+    })) throw new ContentConflict('Publish this category under Politics.')
     const data = { parentId, status, sortOrder, updatedAt: new Date(),
       ...(imageKey ? { imageKey, imageUrl: '/media/' + imageKey } : {}),
     }
@@ -96,9 +104,12 @@ export async function saveComparisonInTransaction(tx: Transaction, input: Compar
   const activeCategory = await tx.query.categories.findFirst({ where: eq(categories.id, fields.categoryId) })
   const selected = await tx.query.contestants.findMany({ where: inArray(contestants.id, contestantIds) })
   if (!activeCategory || selected.length !== contestantIds.length) throw new ContentConflict('Choose existing content.')
-  if (fields.status === 'PUBLISHED' && (activeCategory.status !== 'PUBLISHED'
+  const politicalCategory = fields.status === 'PUBLISHED' && await tx.query.categories.findFirst({
+    columns: { id: true }, where: and(eq(categories.id, fields.categoryId), inPublishedPolitics(categories.id)),
+  })
+  if (fields.status === 'PUBLISHED' && (!politicalCategory
     || selected.some((contestant) => contestant.status !== 'PUBLISHED'))) {
-    throw new ContentConflict('Publish the category and each selected contestant first.')
+    throw new ContentConflict('Choose a published political category and published contestants.')
   }
   const now = new Date()
   const data = { ...fields, updatedAt: now, publishedAt: fields.status === 'PUBLISHED' ? (existing?.publishedAt ?? now) : null }
@@ -163,6 +174,7 @@ export function replaceComparisonContestants(db: Database, id: string, contestan
 }
 
 export function archiveContent(db: Database, kind: ContentKind, id: string, actorId: string) {
+  if (kind === 'categories' && id === politicsCategoryId) throw new ContentConflict('Keep Politics published as the root category.')
   const table = tables[kind]
   return db.transaction(async (tx) => {
     const [saved] = await tx.update(table).set({ status: 'ARCHIVED', updatedAt: new Date() })

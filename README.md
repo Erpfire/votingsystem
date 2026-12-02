@@ -1,6 +1,6 @@
 # Voting Desk
 
-Voting Desk is a multilingual community comparison and voting platform. The
+Voting Desk is a multilingual community polling platform for Indian politics and elections. The
 [implementation blueprint](plan/newplan.txt) defines the architecture and
 phase order. Visitors can browse published matchups, cast votes, and see vote
 totals by Indian state or union territory.
@@ -78,9 +78,18 @@ and [Rahul Gandhi](https://sansad.in/ls/members/biographyM/4074).
 Public matchup URLs include the language, category, and localized matchup slug.
 Open **Admin → Languages** to enable a language and set the default and fallback.
 Use **Admin → Translations** to translate categories, profiles, and matchups.
-English and Hindi interface copy ships with the application. New languages use
-English interface labels until their dictionaries are added, and use the configured
-fallback for missing content. The sitemap indexes published localized URLs.
+The public polling interface and seeded content ship in English, Hindi, Bengali,
+Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, and Arabic. Each version
+uses the same vote ledger. Arabic displays right to left. Additional languages
+use English interface labels until their dictionaries are added, and the
+configured fallback supplies missing content. The sitemap indexes published
+localized URLs. Indian subdivision labels come from
+[Unicode CLDR 48](https://github.com/unicode-org/cldr/tree/release-48/common/subdivisions).
+
+The public catalog contains Politics and its published subcategories. The
+public builder uses contestants from published political matchups. The former
+transport, payments, and books demo records are archived with their history
+retained.
 
 ## Cast a vote
 
@@ -96,7 +105,7 @@ viewing. Set `REALTIME_URL` to the public HTTPS relay URL when deploying.
 
 ## Editorial artwork
 
-The homepage image and matchup image were created with the built-in image
+The homepage and matchup illustrations were created with the built-in image
 generator and saved in `apps/web/public/editorial/`.
 
 - `india-election-desk.webp` — Generate a wide landscape 3:2 homepage editorial
@@ -121,6 +130,8 @@ generator and saved in `apps/web/public/editorial/`.
   Compose as a calm mid-distance editorial photo with enough definition at
   thumbnail size. No political politicians, party branding, text, signage,
   logos, or watermarks.
+
+- `parliament-tricolor.webp` — Create a dignified panoramic 3:2 editorial illustration for the heading of an independent Indian political matchup website. Side-lit sandstone exterior of India's new triangular Parliament building in New Delhi, a clearly legible Indian tricolor on a foreground flagpole, faint silhouettes of trees, warm morning light. A wide, calm, true-to-life architectural composition with the flag and central facade inside the middle 65% so it crops well for a 2:1 web card. Newsroom photographic treatment with subtle ivory, saffron, navy and green tones. The flag has exactly three horizontal stripes in saffron, white and green, with a navy Ashoka Chakra centered in the white band. No people, candidates, party branding, text, lettering, signage, logos or watermarks. Treat this as an editorial illustration, with natural textures and credible architecture.
 
 ## Release collected offline votes
 

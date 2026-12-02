@@ -1,3 +1,4 @@
+import { inPublishedPolitics } from './political-catalog'
 import { and, asc, desc, eq, inArray, sql, type AnyColumn } from 'drizzle-orm'
 import type { Database } from './index'
 import {
@@ -35,7 +36,7 @@ export function publicCategories(db: Database, locale: LanguagePriority) {
   return db.select({ id: categories.id, languageId: text.languageId, slug: text.slug, name: text.name,
     description: text.description, seoTitle: text.seoTitle, seoDescription: text.seoDescription, imageUrl: categories.imageUrl,
   }).from(categories).innerJoinLateral(text, sql`true`)
-    .where(eq(categories.status, 'PUBLISHED')).orderBy(asc(categories.sortOrder), asc(text.name))
+    .where(inPublishedPolitics(categories.id)).orderBy(asc(categories.sortOrder), asc(text.name))
 }
 
 export async function publicComparisons(db: Database, locale: LanguagePriority, filter: {
@@ -62,7 +63,7 @@ export async function publicComparisons(db: Database, locale: LanguagePriority, 
   }).from(comparisons).innerJoinLateral(text, sql`true`)
     .innerJoin(categories, eq(categories.id, comparisons.categoryId)).innerJoinLateral(category, sql`true`)
     .where(and(
-      eq(comparisons.status, 'PUBLISHED'), eq(categories.status, 'PUBLISHED'),
+      eq(comparisons.status, 'PUBLISHED'), inPublishedPolitics(categories.id),
       filter.id ? eq(comparisons.id, filter.id) : undefined,
       filter.featured ? eq(comparisons.isFeatured, true) : undefined,
       filter.category ? eq(category.slug, filter.category) : undefined,

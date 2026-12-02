@@ -1,3 +1,4 @@
+import { inPublishedPolitics } from './political-catalog'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { MatchupPair, MatchupProposal } from '@voting/validation'
 import { ContentConflict, saveComparisonInTransaction, type Transaction } from './content'
@@ -14,17 +15,16 @@ export function publicRoster(db: Reader, langIds: string[], includeArchived = fa
     .where(and(eq(contestantTranslations.contestantId, contestants.id), inArray(contestantTranslations.languageId, langIds)))
     .orderBy(sql`array_position(ARRAY[${sql.join(langIds.map((id) => sql`${id}::uuid`), sql`, `)}], ${contestantTranslations.languageId})`)
     .limit(1).as('roster_text')
+  const memberships = db.selectDistinct({ categoryId: comparisons.categoryId }).from(comparisonContestants)
+    .innerJoin(comparisons, eq(comparisons.id, comparisonContestants.comparisonId))
+    .where(and(eq(comparisonContestants.contestantId, contestants.id), eq(comparisons.status, 'PUBLISHED'),
+      inPublishedPolitics(comparisons.categoryId)))
   return db.select({
     id: contestants.id, name: text.name, imageUrl: contestants.imageUrl, introduction: text.introduction,
-    categoryIds: sql<string[]>`array(
-      select distinct c.category_id from comparison_contestants m
-      join comparisons c on c.id = m.comparison_id
-      join categories g on g.id = c.category_id
-      where m.contestant_id = ${contestants.id} and c.status = 'PUBLISHED' and g.status = 'PUBLISHED'
-    )`,
+    categoryIds: sql<string[]>`array(${memberships})`,
   })
     .from(contestants).innerJoinLateral(text, sql`true`)
-    .where(includeArchived ? undefined : eq(contestants.status, 'PUBLISHED')).orderBy(asc(text.name))
+    .where(includeArchived ? undefined : and(eq(contestants.status, 'PUBLISHED'), sql`exists (${memberships})`)).orderBy(asc(text.name))
 }
 
 export async function existingPair(db: Reader, pair: MatchupPair) {
@@ -34,7 +34,7 @@ export async function existingPair(db: Reader, pair: MatchupPair) {
     .having(sql`count(*) = 2 and bool_and(${contestants.status} = 'PUBLISHED') and count(*) filter (where ${inArray(comparisonContestants.contestantId, [pair.firstId, pair.secondId])}) = 2`)
   const [found] = await db.select({ id: comparisons.id }).from(comparisons)
     .innerJoin(categories, eq(categories.id, comparisons.categoryId))
-    .where(and(eq(comparisons.status, 'PUBLISHED'), eq(categories.status, 'PUBLISHED'), inArray(comparisons.id, exactMatches)))
+    .where(and(eq(comparisons.status, 'PUBLISHED'), inPublishedPolitics(categories.id), inArray(comparisons.id, exactMatches)))
     .orderBy(desc(comparisons.isFeatured), desc(comparisons.publishedAt), asc(comparisons.id)).limit(1)
   return found?.id
 }
@@ -55,10 +55,16 @@ export function suggestMatchup(db: Database, input: MatchupProposal, account: { 
   const { firstId, secondId } = ordered(input)
   return db.transaction(async (tx) => {
     await lockPair(tx, { firstId, secondId })
-    const category = await tx.query.categories.findFirst({ where: and(eq(categories.id, input.categoryId), eq(categories.status, 'PUBLISHED')) })
+    const category = await tx.query.categories.findFirst({ where: and(eq(categories.id, input.categoryId), inPublishedPolitics(categories.id)) })
     const candidates = await tx.select({ id: contestants.id }).from(contestants)
       .where(and(inArray(contestants.id, [firstId, secondId]), eq(contestants.status, 'PUBLISHED'))).for('share')
-    if (!category || candidates.length !== 2) throw new ContentConflict('Choose a published category and two available contestants.')
+    const publishedRoster = await tx.selectDistinct({ id: comparisonContestants.contestantId }).from(comparisonContestants)
+      .innerJoin(comparisons, eq(comparisons.id, comparisonContestants.comparisonId))
+      .where(and(inArray(comparisonContestants.contestantId, [firstId, secondId]), eq(comparisons.status, 'PUBLISHED'),
+        inPublishedPolitics(comparisons.categoryId)))
+    if (!category || candidates.length !== 2 || publishedRoster.length !== 2) {
+      throw new ContentConflict('Choose a political category and two contestants from the public roster.')
+    }
     const match = await existingPair(tx, { firstId, secondId })
     if (match) return { comparisonId: match, created: false }
     const pending = await tx.query.matchupSuggestions.findFirst({ where: and(

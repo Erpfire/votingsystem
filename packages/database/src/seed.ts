@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { seedEnv } from '@voting/validation'
 import {
   createDatabase, hashPassword, users, indianStates, languages, categories, categoryTranslations,
@@ -6,15 +6,15 @@ import {
   voteAggregates, findAccountByEmail,
 } from './index'
 import { indianStateData, initialLanguages } from './reference-data'
-import { seedSampleMatchups } from './seed-matchups'
+import { seedElectionMatchups } from './seed-matchups'
+import { starterText } from './seed-political-text'
+import { politicsCategoryId as politics } from './political-catalog'
 
 const { BOOTSTRAP_ADMIN_EMAIL: email, BOOTSTRAP_ADMIN_PASSWORD: password, BOOTSTRAP_ADMIN_NAME: name } =
   seedEnv.parse(process.env)
 const { db, pool } = createDatabase()
 
-const politics = 'c141a52b-c673-426b-a539-c12c42541eaf'
-const technology = '5f2bb1bd-038a-416f-b73a-0031af6e6ae1'
-const civic = '9aedb7ff-ff89-4f16-94c7-eef81dd1c1f5'
+const elections = 'd585c830-03da-4437-8b47-bcdc075f2a7a'
 const launch = '9654d7ed-8cb7-446d-b43b-d6d17dc989cb'
 
 const candidates = [
@@ -22,23 +22,13 @@ const candidates = [
     id: 'a7c6b673-c47d-4b44-9b34-fa5d5295b667',
     imageUrl: '/candidates/narendra-modi.svg',
     accentColor: '#c87b31',
-    en: 'Narendra Modi',
-    hi: 'नरेंद्र मोदी',
     terms: 3,
-    role: { en: 'Prime Minister of India from June 2014.', hi: 'जून 2014 से भारत के प्रधानमंत्री।' },
-    profile: { en: 'Elected to the Lok Sabha in 2014, 2019, and 2024. Represents Varanasi in the 18th Lok Sabha.',
-      hi: '2014, 2019 और 2024 में लोकसभा के लिए निर्वाचित। 18वीं लोकसभा में वाराणसी का प्रतिनिधित्व करते हैं।' },
   },
   {
     id: 'c7204e61-6f5a-45e2-8a2c-a99c668501e0',
     imageUrl: '/candidates/rahul-gandhi.svg',
     accentColor: '#489a82',
-    en: 'Rahul Gandhi',
-    hi: 'राहुल गांधी',
     terms: 5,
-    role: { en: 'Leader of the Opposition in the 18th Lok Sabha.', hi: '18वीं लोकसभा में विपक्ष के नेता।' },
-    profile: { en: 'First elected to the Lok Sabha in 2004. Represents Rae Bareli in the 18th Lok Sabha.',
-      hi: 'पहली बार 2004 में लोकसभा के लिए निर्वाचित। 18वीं लोकसभा में रायबरेली का प्रतिनिधित्व करते हैं।' },
   },
 ] as const
 
@@ -67,13 +57,17 @@ try {
       sortOrder,
       isDefault: code === 'en' && !hasDefault,
       isFallback: code === 'en' && !hasFallback,
-      isEnabled: code === 'en' || code === 'hi',
+      isEnabled: true,
     }))).onConflictDoNothing({ target: languages.code })
+    // Upgrade untouched legacy presets and honor every saved admin preference on later runs.
+    await tx.update(languages).set({ isEnabled: true, updatedAt: new Date() }).where(and(
+      inArray(languages.code, initialLanguages.map(([code]) => code)),
+      eq(languages.isEnabled, false), eq(languages.updatedAt, languages.createdAt),
+    ))
 
     await tx.insert(categories).values([
       { id: politics, status: 'PUBLISHED', sortOrder: 0 },
-      { id: technology, status: 'PUBLISHED', sortOrder: 1 },
-      { id: civic, status: 'PUBLISHED', sortOrder: 2 },
+      { id: elections, parentId: politics, status: 'PUBLISHED', sortOrder: 1 },
     ]).onConflictDoNothing()
 
     await tx.insert(contestants).values(candidates.map(({ id, imageUrl, accentColor }) => ({
@@ -98,52 +92,21 @@ try {
       createdBy: admin.id,
     }).onConflictDoNothing()
 
-    const localeData = {
-      en: {
-        politics: 'Politics',
-        technology: 'Technology',
-        civic: 'Civic life',
-        title: 'Narendra Modi vs Rahul Gandhi',
-        description: 'A community comparison featuring two figures in Indian politics.',
-        introduction: 'Indian political figure',
-      },
-      hi: {
-        politics: 'राजनीति',
-        technology: 'प्रौद्योगिकी',
-        civic: 'नागरिक जीवन',
-        title: 'नरेंद्र मोदी बनाम राहुल गांधी',
-        description: 'भारतीय राजनीति की दो हस्तियों पर एक सामुदायिक तुलना।',
-        introduction: 'भारतीय राजनीतिक हस्ती',
-      },
-    }
-
     for (const language of await tx.query.languages.findMany()) {
-      if (language.code !== 'en' && language.code !== 'hi') continue
-      const { code } = language
-      const localized = localeData[code]
+      const localized = starterText(language.code)
+      if (!localized) continue
       await tx.insert(categoryTranslations).values([
         { categoryId: politics, languageId: language.id, name: localized.politics, slug: 'politics' },
-        { categoryId: technology, languageId: language.id, name: localized.technology, slug: 'technology' },
-        { categoryId: civic, languageId: language.id, name: localized.civic, slug: 'civic-life' },
+        { categoryId: elections, languageId: language.id, name: localized.elections, slug: 'elections' },
       ]).onConflictDoNothing()
+      const [title, description] = localized.launch
       await tx.insert(comparisonTranslations).values({
-        comparisonId: launch,
-        languageId: language.id,
-        title: localized.title,
-        slug: 'narendra-modi-vs-rahul-gandhi',
-        description: localized.description,
+        comparisonId: launch, languageId: language.id, title, description, slug: 'narendra-modi-vs-rahul-gandhi',
       }).onConflictDoNothing()
-      for (const candidate of candidates) {
-        const translation = { name: candidate[code], introduction: candidate.role[code], description: candidate.profile[code] }
-        await tx.insert(contestantTranslations).values({
-          contestantId: candidate.id, languageId: language.id, ...translation,
-        }).onConflictDoUpdate({
-          target: [contestantTranslations.contestantId, contestantTranslations.languageId],
-          set: { introduction: translation.introduction, description: translation.description },
-          setWhere: and(eq(contestantTranslations.introduction, localized.introduction),
-            eq(contestantTranslations.description, localized.introduction)),
-        })
-      }
+      await tx.insert(contestantTranslations).values(candidates.map(({ id }, index) => {
+        const [name, introduction, description] = localized.launchCandidates[index]
+        return { contestantId: id, languageId: language.id, name, introduction, description }
+      })).onConflictDoNothing()
     }
 
     await tx.insert(comparisonContestants).values(candidates.map(({ id }, displayOrder) => ({
@@ -152,7 +115,7 @@ try {
     await tx.insert(voteAggregates).values(candidates.map(({ id }) => ({
       comparisonId: launch, contestantId: id,
     }))).onConflictDoNothing()
-    await seedSampleMatchups(tx, { civic, technology }, admin.id)
+    await seedElectionMatchups(tx, elections, admin.id)
   })
   console.log('Reference data and bootstrap administrator are ready')
 } finally {

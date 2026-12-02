@@ -1,71 +1,50 @@
 import type { Transaction } from './content'
 import { comparisons, comparisonContestants, comparisonTranslations, contestants, contestantTranslations, voteAggregates } from './schema'
+import { starterText } from './seed-political-text'
 
-const samples = [
+const matchups = [
   {
-    id: '6ac6fe4b-7d5b-40ad-8c1d-0ecc2cfaf341',
-    slug: 'metro-rail-vs-city-buses', civic: true,
-    en: ['Metro rail vs city buses', 'Which would you prioritise for everyday travel in Indian cities?'],
-    hi: ['मेट्रो रेल बनाम सिटी बसें', 'भारतीय शहरों में रोज़मर्रा के सफ़र के लिए आप किसे प्राथमिकता देंगे?'],
-    options: [
-      { id: '92e59d77-8bdf-4345-afaa-b64bc5aede18', en: ['Metro rail', 'Rapid transit on dedicated tracks.'],
-        hi: ['मेट्रो रेल', 'समर्पित पटरियों पर तेज़ सार्वजनिक परिवहन।'] },
-      { id: '47591819-11d6-4bec-86b9-82d5abece023', en: ['City buses', 'Street-level public transport with flexible routes.'],
-        hi: ['सिटी बसें', 'लचीले मार्गों वाली सड़क आधारित सार्वजनिक परिवहन सेवा।'] },
-    ],
+    id: 'dc9a727a-c52a-4e85-bcb6-bcd386e4375d',
+    slug: 'simultaneous-vs-staggered-elections', text: 'electionTiming',
+    options: ['c6465103-b4cf-4a46-9cd9-0e055df88102', '237ebbb1-e7a9-4ef2-a134-a6d87477589f'],
   },
   {
-    id: 'cb4a65a7-0102-44bf-99dd-9b97c17b5531',
-    slug: 'upi-vs-cash', civic: false,
-    en: ['UPI vs cash', 'How do you prefer to pay for everyday purchases?'],
-    hi: ['यूपीआई बनाम नकद', 'रोज़मर्रा की खरीदारी में आप किससे भुगतान करना पसंद करते हैं?'],
-    options: [
-      { id: '141e32cd-548a-48fc-a0dc-17c4ba67d241', en: ['UPI', 'Instant digital payments through participating apps.'],
-        hi: ['यूपीआई', 'समर्थित ऐप के ज़रिए तुरंत डिजिटल भुगतान।'] },
-      { id: 'ead3bc4c-a50b-4b64-802e-5de6c087057b', en: ['Cash', 'Physical notes and coins for face-to-face payments.'],
-        hi: ['नकद', 'आमने-सामने लेनदेन के लिए नोट और सिक्के।'] },
-    ],
+    id: '6cee5e1e-bda3-47ca-8c05-f5f393b4e00d',
+    slug: 'single-choice-vs-ranked-choice-ballots', text: 'ballotSystem',
+    options: ['ab66a5e4-679d-4940-aa24-513d4a77f9dc', '6c4864bd-969f-460d-8d5d-49de1552575a'],
   },
   {
-    id: 'c0ba493b-5c06-44be-9cf0-cc37ca5ac500',
-    slug: 'print-vs-e-books', civic: false,
-    en: ['Printed books vs e-books', 'Which format do you reach for when you want to read?'],
-    hi: ['छपी किताबें बनाम ई-बुक', 'पढ़ने के लिए आप कौन-सा प्रारूप चुनते हैं?'],
-    options: [
-      { id: '1dc516f2-375a-4baf-a753-4e003f73ce3f', en: ['Printed books', 'Bound paper editions you can read without a screen.'],
-        hi: ['छपी किताबें', 'काग़ज़ पर छपी किताबें जिन्हें बिना स्क्रीन पढ़ सकते हैं।'] },
-      { id: '6d9e6ab5-f53c-4fd8-9c66-1b873a532137', en: ['E-books', 'Digital editions for phones, tablets, and e-readers.'],
-        hi: ['ई-बुक', 'फ़ोन, टैबलेट और ई-रीडर के लिए डिजिटल संस्करण।'] },
-    ],
+    id: '8ee5090f-1d6a-424e-9700-465e32a35bba',
+    slug: 'direct-vs-indirect-mayoral-elections', text: 'mayoralVote',
+    options: ['c97ec28f-a9a6-48a6-aab8-8a33a16deb52', 'acfb0fc4-9e3d-4687-9aea-61c79030c4bd'],
   },
 ] as const
 
-export async function seedSampleMatchups(tx: Transaction, categories: { civic: string; technology: string }, adminId: string) {
+export async function seedElectionMatchups(tx: Transaction, categoryId: string, adminId: string) {
   const now = new Date()
   const deadline = new Date(now.getTime() + 90 * 86_400_000)
   const directory = await tx.query.languages.findMany()
-  for (const sample of samples) {
-    await tx.insert(contestants).values(sample.options.map(({ id }, index) => ({
+  for (const matchup of matchups) {
+    await tx.insert(contestants).values(matchup.options.map((id, index) => ({
       id, status: 'PUBLISHED' as const, accentColor: index === 0 ? '#b76b2a' : '#357660',
     }))).onConflictDoNothing()
     await tx.insert(comparisons).values({
-      id: sample.id, categoryId: sample.civic ? categories.civic : categories.technology, status: 'PUBLISHED',
-      votingPolicy: 'CAPTCHA_GUEST', votingStartsAt: now, votingEndsAt: deadline,
-      prizePoolEnabled: false, publishedAt: now, createdBy: adminId,
+      id: matchup.id, categoryId, status: 'PUBLISHED', votingPolicy: 'CAPTCHA_GUEST',
+      votingStartsAt: now, votingEndsAt: deadline, prizePoolEnabled: false, publishedAt: now, createdBy: adminId,
     }).onConflictDoNothing()
     for (const language of directory) {
-      const code = language.code
-      if (code !== 'en' && code !== 'hi') continue
-      const [title, description] = sample[code]
+      const text = starterText(language.code)
+      if (!text) continue
+      const [title, description, firstName, firstIntro, secondName, secondIntro] = text[matchup.text]
       await tx.insert(comparisonTranslations).values({
-        comparisonId: sample.id, languageId: language.id, slug: sample.slug, title, description,
+        comparisonId: matchup.id, languageId: language.id, slug: matchup.slug, title, description,
       }).onConflictDoNothing()
-      await tx.insert(contestantTranslations).values(sample.options.map((option) => ({
-        contestantId: option.id, languageId: language.id, name: option[code][0], introduction: option[code][1],
-        description: option[code][1],
-      }))).onConflictDoNothing()
+      await tx.insert(contestantTranslations).values([
+        { contestantId: matchup.options[0], name: firstName, introduction: firstIntro, description: firstIntro },
+        { contestantId: matchup.options[1], name: secondName, introduction: secondIntro, description: secondIntro },
+      ].map((content) => ({ ...content, languageId: language.id }))).onConflictDoNothing()
     }
-    const entrants = sample.options.map((option, displayOrder) => ({ comparisonId: sample.id, contestantId: option.id, displayOrder }))
+    const entrants = matchup.options.map((contestantId, displayOrder) => ({ comparisonId: matchup.id, contestantId, displayOrder }))
     await tx.insert(comparisonContestants).values(entrants).onConflictDoNothing()
     await tx.insert(voteAggregates).values(entrants).onConflictDoNothing()
   }

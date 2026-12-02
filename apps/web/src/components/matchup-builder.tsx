@@ -62,7 +62,7 @@ export function MatchupBuilder({ roster, categories, locale, signedIn, copy }: {
       setMessage(copy.queued)
       router.refresh()
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : copy.failed)
+      setMessage(error instanceof Error && locale === 'en' ? error.message : copy.failed)
     } finally {
       setSubmitting(false)
     }

@@ -87,10 +87,10 @@ export function VotingPanel({ match, locale, states, initialResults, initialChoi
       hint.current?.focus()
       if (remember) {
         try { await responseValue('/api/v1/profile', 'PATCH', { defaultStateCode: nextState }) }
-        catch { setError(locale === 'hi' ? 'पसंदीदा राज्य सहेजा नहीं गया।' : 'Your preferred state could not be saved.') }
+        catch { setError(copy.saveStateFailed) }
       }
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : copy.retry)
+      setError(problem instanceof Error && locale === 'en' ? problem.message : copy.voteFailed)
       if (captchaToken && dialog.current?.open) {
         try { setChallenge((await startSession()).captcha) } catch {}
         setToken('')
@@ -151,7 +151,7 @@ export function VotingPanel({ match, locale, states, initialResults, initialChoi
   })) }
   const visibleChoice = match.candidates.find(({ id }) => id === recorded?.contestantId)
   const selected = match.candidates.find(({ id }) => id === candidate)
-  const voteLabel = (name: string) => locale === 'hi' ? name + ' को मत दें' : copy.voteFor + ' ' + name
+  const voteLabel = (name: string) => copy.voteFor.replace('{name}', () => name)
 
   return <>
     <PollBoard match={displayed} locale={locale} copy={copy} picked={recorded?.contestantId}

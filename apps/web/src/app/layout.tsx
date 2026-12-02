@@ -8,12 +8,20 @@ import '@fontsource/dm-sans/400.css'
 import '@fontsource/dm-sans/600.css'
 import '@fontsource/dm-sans/700.css'
 import '@fontsource/barlow-condensed/700.css'
+import '@fontsource-variable/noto-sans-devanagari'
+import '@fontsource-variable/noto-sans-bengali'
+import '@fontsource-variable/noto-sans-tamil'
+import '@fontsource-variable/noto-sans-telugu'
+import '@fontsource-variable/noto-sans-gujarati'
+import '@fontsource-variable/noto-sans-kannada'
+import '@fontsource-variable/noto-sans-malayalam'
+import '@fontsource-variable/noto-sans-arabic'
 import './globals.css'
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.AUTH_URL || 'http://localhost:3000'),
   title: { default: 'Voting Desk', template: '%s | Voting Desk' },
-  description: 'Independent community polls and side-by-side comparisons.',
+  description: 'Independent community polls on Indian politics and elections.',
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

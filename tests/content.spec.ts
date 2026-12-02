@@ -46,3 +46,18 @@ test('protects admin endpoints and can upload, edit, and archive a contestant', 
     await deleteTestContent(ids)
   }
 })
+
+
+test('the public desk lists political topics and keeps retired demo polls off public routes', async ({ page, request }) => {
+  await page.goto('/en')
+  await expect(page.getByRole('heading', { name: 'Today’s matchups' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Simultaneous vs staggered elections/ }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: /UPI vs cash|Metro rail vs city buses|Printed books vs e-books/ })).toHaveCount(0)
+  await page.goto('/en/build')
+  await expect(page.getByRole('option', { name: 'City buses', exact: true })).toHaveCount(0)
+  expect((await request.get('/en/technology/upi-vs-cash')).status()).toBe(404)
+  expect((await request.get('/api/v1/comparisons/cb4a65a7-0102-44bf-99dd-9b97c17b5531/results')).status()).toBe(404)
+  const groups = await (await request.get('/api/v1/categories?locale=en')).json()
+  expect(groups.map(({ slug }: { slug: string }) => slug)).toEqual(expect.arrayContaining(['politics', 'elections']))
+  expect(groups.map(({ slug }: { slug: string }) => slug)).not.toContain('technology')
+})

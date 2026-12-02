@@ -2,7 +2,7 @@
 
 import type { PublicComparison, PublicVoteResults } from '@voting/database'
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
-import { deskCopy } from '@voting/i18n'
+import { deskCopy, stateName } from '@voting/i18n'
 
 export function StateResults({ candidates, results, locale }: {
   candidates: PublicComparison['candidates']; results: PublicVoteResults; locale: string
@@ -12,7 +12,7 @@ export function StateResults({ candidates, results, locale }: {
   const groups = new Map<string, { name: string; votes: Map<string, bigint> }>()
   for (const item of results.states) {
     if (item.stateCode === 'UNSPEC') continue
-    const state = groups.get(item.stateCode) ?? { name: item.stateName, votes: new Map() }
+    const state = groups.get(item.stateCode) ?? { name: stateName(locale, item.stateCode, item.stateName), votes: new Map() }
     state.votes.set(item.contestantId, BigInt(item.totalVotes))
     groups.set(item.stateCode, state)
   }

@@ -10,6 +10,7 @@ export function PollBoard({ match, locale, copy, action, candidateAction, picked
   picked?: string; friendPick?: string; friendLabel?: string
 }) {
   const format = new Intl.NumberFormat(locale)
+  const percentFormat = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
   const total = match.candidates.reduce((sum, contestant) => sum + (contestant.totalVotes ?? 0n), 0n)
   const colors = ['#b45417', '#216b4c', '#315b8f', '#864879']
   return (
@@ -30,7 +31,7 @@ export function PollBoard({ match, locale, copy, action, candidateAction, picked
               <h3>{contestant.name}</h3>
               {friendPick === contestant.id && <span className="friend-pick">{friendLabel}</span>}
               <p className="candidate-votes"><strong>{format.format(count)}</strong> {copy?.total ?? 'total votes'}</p>
-              {total > 0n && <p className="candidate-percent">{format.format(percent)}%</p>}
+              {total > 0n && <p className="candidate-percent">{percentFormat.format(percent / 100)}</p>}
               {candidateAction?.(contestant)}
             </article>
           )

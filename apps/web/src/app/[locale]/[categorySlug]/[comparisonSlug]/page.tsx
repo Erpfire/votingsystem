@@ -60,7 +60,7 @@ export default async function Matchup(props: Props) {
       dailyLink={query.daily === '1' ? <Link className="button" prefetch={false}
         href={next ? matchupPath(locale.code, next.category.slug, next.slug) + '?daily=1' : homePath(locale.code) + '#today-polls'}>
         {next ? daily.next : daily.back}</Link> : undefined}
-      discussion={<Discussion comparisonId={match.id} initial={comments.map((comment) => ({ ...comment,
+      discussion={<Discussion locale={locale.code} comparisonId={match.id} initial={comments.map((comment) => ({ ...comment,
         createdAt: comment.createdAt.toISOString() }))} signedIn={Boolean(account)}
         candidates={match.candidates.map(({ id, name }) => ({ id, name }))} />}
       related={related.filter(({ id }) => id !== match.id)}

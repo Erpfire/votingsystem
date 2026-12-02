@@ -1,3 +1,4 @@
+import { inPublishedPolitics } from './political-catalog'
 import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { ProfileUpdate, VoteRequest } from '@voting/validation'
 import type { Database } from './index'
@@ -41,7 +42,7 @@ export async function votingInfo(db: Reader, id: string) {
     id: comparisons.id, votingPolicy: comparisons.votingPolicy, votingStatus: comparisons.votingStatus,
     votingStartsAt: comparisons.votingStartsAt, votingEndsAt: comparisons.votingEndsAt,
   }).from(comparisons).innerJoin(categories, eq(categories.id, comparisons.categoryId))
-    .where(and(eq(comparisons.id, id), eq(comparisons.status, 'PUBLISHED'), eq(categories.status, 'PUBLISHED')))
+    .where(and(eq(comparisons.id, id), eq(comparisons.status, 'PUBLISHED'), inPublishedPolitics(categories.id)))
   return match
 }
 
@@ -119,7 +120,7 @@ export function castVote(db: Database, input: VoteInput) {
     const [match] = await tx.select().from(comparisons).where(eq(comparisons.id, input.comparisonId)).for('update')
     if (!match || match.status !== 'PUBLISHED') throw new VotingError('NOT_FOUND')
     const [category] = await tx.select({ status: categories.status }).from(categories)
-      .where(eq(categories.id, match.categoryId)).for('share')
+      .where(and(eq(categories.id, match.categoryId), inPublishedPolitics(categories.id))).for('share')
     if (!category || category.status !== 'PUBLISHED') throw new VotingError('NOT_FOUND')
 
     if (input.userId) {

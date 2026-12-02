@@ -26,7 +26,7 @@ export function HomeContent({ featured, matches, categories, locale, search, lan
           {featured && <Link className="button button-primary" href={matchupHref(locale, featured)}>{copy.openFeatured}</Link>}
         </div>
         <div className="lead-art">
-          <Image src={editorialImage} alt="An ink-marked voter’s finger with the Indian flag" width={1200} height={800}
+          <Image src={editorialImage} alt={copy.heroAlt} width={1200} height={800}
             priority sizes="(max-width: 670px) 100vw, 55vw" />
         </div>
       </section>
@@ -84,23 +84,29 @@ export function MatchupDetail({ match, locale, languageLinks, pollBoard, related
         <Link href={homePath(locale)}>{copy.matchups}</Link><span aria-hidden="true">/</span>
         <Link href={categoryPath(locale, match.category.slug)}>{match.category.name}</Link>
       </nav>
-      <header className="match-head">
-        <p className="section-label"><span /> {copy.poll}</p>
-        <h1>{match.title}</h1>
-        <p>{match.description}</p>
-        {submittedBy && <p className="suggested-by">{builderCopy(locale).suggestion} <strong>@{submittedBy}</strong></p>}
-        <p className="closing-meta">{copy.scheduledClose} <time dateTime={match.votingEndsAt.toISOString()}>
-          {new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(match.votingEndsAt)} IST
-        </time></p>
-        {match.votingStatus === 'OPEN' && <PollCountdown end={match.votingEndsAt.getTime()}
-          label={copy.closeCountdown} dayLabel={copy.daysLeft} locale={locale} />}
+      <header className="match-head political-match-head">
+        <div className="political-match-copy">
+          <p className="section-label"><span /> {copy.poll}</p>
+          <h1>{match.title}</h1>
+          <p>{match.description}</p>
+          {submittedBy && <p className="suggested-by">{builderCopy(locale).suggestion} <strong>@{submittedBy}</strong></p>}
+          <p className="closing-meta">{copy.scheduledClose} <time dateTime={match.votingEndsAt.toISOString()}>
+            {new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(match.votingEndsAt)} IST
+          </time></p>
+          {match.votingStatus === 'OPEN' && <PollCountdown end={match.votingEndsAt.getTime()}
+            label={copy.closeCountdown} dayLabel={copy.daysLeft} locale={locale} />}
+        </div>
+        <div className="political-match-art">
+          <Image src="/editorial/parliament-tricolor.webp" alt="" width={1040} height={695}
+            sizes="(max-width: 669px) 100vw, (max-width: 1080px) 31vw, 330px" />
+        </div>
       </header>
       {pollBoard ?? <PollBoard match={match} locale={locale} copy={copy} />}
       <div className="builder-actions"><ShareMatchup title={match.title} label={copy.share} copied={copy.copied} />{dailyLink}</div>
       <section className="candidate-context" aria-labelledby="compare-candidates">
         <div className="context-heading">
           <h2 id="compare-candidates">{copy.compare}</h2>
-          <Image src="/editorial/india-polling-day.webp" alt="Residents queueing outside an Indian polling hall"
+          <Image src="/editorial/india-polling-day.webp" alt={copy.pollAlt}
             width={1000} height={666} sizes="(max-width: 670px) 55vw, 300px" />
         </div>
         <div className="context-grid">
